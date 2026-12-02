@@ -503,6 +503,14 @@ def cleanup(requires_db) -> Iterator[dict[str, list]]:
                 ),
                 {"id": assessor_id},
             )
+            # Access codes and their sessions are Identity's and keyed by the account.
+            s.execute(
+                text("DELETE FROM access_sessions WHERE assessor_id = :id"), {"id": assessor_id}
+            )
+            s.execute(
+                text("DELETE FROM access_codes WHERE assessor_id = :id OR issued_by = :id"),
+                {"id": assessor_id},
+            )
             s.execute(text("DELETE FROM assessors WHERE id = :id"), {"id": assessor_id})
         s.commit()
 
@@ -519,14 +527,23 @@ def as_user(requires_db, cleanup):
     override keyed on the client would be wrong: several clients (an admin and two
     evaluators) are alive at the same time in the flow tests.
     """
-    from fastapi import HTTPException, Request
+    from typing import Annotated
+
+    from fastapi import Depends, HTTPException, Request
 
     from app.main import app
-    from app.platform.security import get_verified_claims
+    from app.modules.identity.domain.access_code import is_session_token
+    from app.platform.security import access_session_claims, get_verified_claims
+    from app.platform.uow import UnitOfWork, get_uow
 
     identities: dict[str, dict] = {}
 
-    def _override(request: Request) -> dict:
+    def _override(request: Request, uow: Annotated[UnitOfWork, Depends(get_uow)]) -> dict:
+        # A session opened with an access code goes through the real resolution: there is no
+        # provider signature to stand in for, and replacing it would test nothing (ADR-0071).
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() == "bearer" and is_session_token(token):
+            return access_session_claims(token, uow)
         claims = identities.get(request.headers.get("x-test-identity", ""))
         if claims is None:
             raise HTTPException(status_code=401, detail="missing bearer token")

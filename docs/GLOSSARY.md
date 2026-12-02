@@ -272,7 +272,8 @@
   — no new work, and no way in. A deactivated admin does not count towards the last-admin
   guard. Only `human` assessors have one: an automated assessor is withdrawn by ceasing to
   declare it in code.
-- **Invitation** — the act that **registers a human `Assessor`** (ADR-0049): an admin declares
+- **Invitation** — one of the two acts that **register a human `Assessor`** (ADR-0049; the
+  other is issuing an *access code*): an admin declares
   an address, a `role` and an `expertise` profile, and the `Assessor` itself is still born at
   that address's **first login** (ADR-0004). It holds no credential and grants nothing by
   existing; the login consumes it **once**, and only while creating the assessor — never for
@@ -280,6 +281,13 @@
   Lifecycle `Pending → Accepted | Revoked`; **`expired` is derived** from `expiresAt`, never a
   stored state. At most one pending invitation per address. Only `human` assessors are
   invitable: an automated one has no credential to arrive with (ADR-0016).
+- **access code** — a credential **this system issues** (ADR-0071), the second way a human
+  `Assessor` comes to exist. An admin issues a batch: each account is created **with** its code,
+  named only by the batch label (`PANEL-A-01`), with no address and no name, and the codes are
+  handed to whoever distributes them — who alone knows who holds which. Signing in exchanges
+  the code for a **session** of seven days, and only hashes of either are stored. An account
+  entered with an access code is **always an `evaluator`, never an admin**; a lost code is not
+  recovered, it is **replaced**, which retires the old one and every session it opened.
 - **CourseSeat** — the credential this system holds for a human `Assessor` **on the platform
   that serves the course** (ADR-0061). Not an identity in this product and never confused with
   one: who an evaluator is stays the `Assessor`, and a seat is only how their browser reaches
@@ -432,7 +440,8 @@
   - *studies and sets* — `StudyDeclared` / `StudyOpened` / `StudySignedOff` ·
     `DatasetDeclared` / `DatasetVersionCreated` / `DatasetRenamed` (ADR-0058).
   - *human path* — `AssessorInvited` / `InvitationResent` / `InvitationRevoked` /
-    `InvitationAccepted` · `AssessorRoleChanged` · `AssessorExpertiseChanged` ·
+    `InvitationAccepted` · `AccessCodeIssued` (ADR-0071) · `AssessorRoleChanged` ·
+    `AssessorExpertiseChanged` ·
     `AssessorDeactivated` / `AssessorReactivated` · `CampaignOpened` / `CampaignRenamed` /
     `CampaignClosed` · `AssignmentCreated` / `AssignmentOpened` / `AssignmentCancelled` ·
     `ContentEvaluationCompleted` (quorum) · `GoldenReferenceEstablished` ·

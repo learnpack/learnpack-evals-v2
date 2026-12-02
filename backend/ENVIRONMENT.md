@@ -376,6 +376,11 @@ is *Manual Deploy* in the dashboard.
 A release **never touches the database**. The pre-deploy command runs the migrations before
 traffic switches; if it fails, Render halts the release and the previous version keeps serving.
 
+The image runs uvicorn **without its access log** (`backend/Dockerfile`): that log writes one
+line per request with the caller's address, and the API keeps no record of where its users
+connect from (ADR-0071). Errors and the application's own log lines still reach Render's logs.
+What Render and Netlify record at their own edge is theirs and is not configurable from here.
+
 Re-run `CONFIRM=<the neon host> task instance:seed` (7.2) when the repo changes any of:
 the questions an expert is asked, the pedagogical reference those questions rest on, or
 what the instance needs in order to read a course (new data a format extracts, or a newly

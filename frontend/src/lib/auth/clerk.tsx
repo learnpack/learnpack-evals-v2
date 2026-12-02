@@ -5,22 +5,39 @@
 import { ClerkProvider, SignIn, SignUp, UserButton, useAuth } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { useTheme } from "next-themes";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
+import { AuthAdapterProvider, ignoreUnauthorized } from "./context";
 
 // If a named Clerk JWT template carries the email/name claims, set this; otherwise the
 // (customized) default session token is used. See .env.development.local.example.
 const JWT_TEMPLATE = process.env.NEXT_PUBLIC_CLERK_JWT_TEMPLATE;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  return <ClerkProvider>{children}</ClerkProvider>;
+  return (
+    <ClerkProvider>
+      <ClerkAdapter>{children}</ClerkAdapter>
+    </ClerkProvider>
+  );
 }
 
-export function useAuthHeaders() {
+/**
+ * Fills the auth context from inside `ClerkProvider`, the only place `useAuth()` can run. It
+ * renders nothing of its own, so the markup under the provider is what it always was.
+ *
+ * Clerk keeps its own session alive, so a 401 from the API is not a session this page can
+ * repair: `onUnauthorized` leaves it to the screen that made the call, as before.
+ */
+function ClerkAdapter({ children }: { children: React.ReactNode }) {
   const { getToken } = useAuth();
-  return useCallback(async (): Promise<Record<string, string>> => {
+  const getHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const token = await getToken(JWT_TEMPLATE ? { template: JWT_TEMPLATE } : undefined);
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [getToken]);
+  const adapter = useMemo(
+    () => ({ getHeaders, UserMenu, onUnauthorized: ignoreUnauthorized }),
+    [getHeaders],
+  );
+  return <AuthAdapterProvider value={adapter}>{children}</AuthAdapterProvider>;
 }
 
 /**
@@ -39,7 +56,7 @@ function useClerkAppearance() {
   return resolvedTheme === "dark" ? { baseTheme: dark } : undefined;
 }
 
-export function UserMenu() {
+function UserMenu() {
   const appearance = useClerkAppearance();
   return <UserButton afterSignOutUrl="/sign-in" appearance={appearance} />;
 }

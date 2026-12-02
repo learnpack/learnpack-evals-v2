@@ -1,5 +1,6 @@
 """Ports required by identity's use cases. Implemented in infrastructure."""
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -81,4 +82,32 @@ class InvitationDispatcherPort(Protocol):
 
     def dispatch(self, invitation: Invitation) -> None:
         """Deliver it, or raise `InvitationDeliveryFailed` naming why."""
+        ...
+
+
+class AccessCodeRepositoryPort(Protocol):
+    """One code per account, kept as a hash (ADR-0071)."""
+
+    def find_assessor(self, code_hash: str) -> UUID | None:
+        """The account a code opens, if any."""
+        ...
+
+    def put(self, assessor_id: UUID, code_hash: str, issued_by: UUID) -> bool:
+        """Set this account's code, replacing any earlier one. True if one was replaced."""
+        ...
+
+
+class AccessSessionRepositoryPort(Protocol):
+    """What signing in with a code opens: a token's hash and when it stops counting."""
+
+    def add(self, token_hash: str, assessor_id: UUID, expires_at: datetime) -> None: ...
+
+    def find_live(self, token_hash: str, now: datetime) -> UUID | None:
+        """The account a session belongs to, if it exists and has not expired."""
+        ...
+
+    def delete(self, token_hash: str) -> None: ...
+
+    def delete_for(self, assessor_id: UUID) -> None:
+        """Close every session of one account — a new code, or the account leaving."""
         ...

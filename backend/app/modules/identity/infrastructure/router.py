@@ -15,6 +15,15 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.modules.identity.application.access_codes import (
+    InvalidAccessCodeBatch,
+    IssueAccessCodes,
+    IssueAccessCodesCommand,
+    IssuedAccessCode,
+    NotAnAccessCodeAccount,
+    ReissueAccessCode,
+    ReissueAccessCodeCommand,
+)
 from app.modules.identity.application.change_role import (
     CannotChangeOwnRole,
     CannotDemoteLastAdmin,
@@ -43,8 +52,12 @@ from app.modules.identity.application.set_expertise import (
     SetAssessorExpertise,
     SetAssessorExpertiseCommand,
 )
-from app.modules.identity.domain.assessor import Role
+from app.modules.identity.domain.assessor import AccessCodeAccountCannotAdminister, Role
 from app.modules.identity.domain.invitation import InvalidInvitation, InvalidInvitationTransition
+from app.modules.identity.infrastructure.access_code_repository import (
+    SqlAlchemyAccessCodeRepository,
+    SqlAlchemyAccessSessionRepository,
+)
 from app.modules.identity.infrastructure.dispatchers import get_invitation_dispatcher
 from app.modules.identity.infrastructure.invitation_repository import (
     SqlAlchemyInvitationRepository,
@@ -81,6 +94,9 @@ class AssessorResponse(BaseModel):
     # automated assessor, and for anybody who joined before invitations existed.
     expertise: str | None = None
     automated: AutomatedIdentityResponse | None = None
+    # Entered with a code we issued (ADR-0071): never an admin, and a lost code is replaced
+    # rather than recovered.
+    has_access_code: bool = False
 
 
 class InvitationResponse(BaseModel):
@@ -130,6 +146,29 @@ class InviteAssessorRequest(BaseModel):
     )
 
 
+class IssueAccessCodesRequest(BaseModel):
+    prefix: str = Field(
+        examples=["PANEL-A"],
+        description="Names the batch: the accounts are called PREFIX-01, PREFIX-02, ...",
+    )
+    count: int = Field(examples=[10], description="How many accounts, each with its code.")
+
+
+class IssuedAccessCodeResponse(BaseModel):
+    assessor_id: UUID
+    display_name: str | None = None
+    # The plain code, here and nowhere else: only its hash is kept (ADR-0071).
+    code: str
+
+
+def _issued_response(issued: IssuedAccessCode) -> IssuedAccessCodeResponse:
+    return IssuedAccessCodeResponse(
+        assessor_id=issued.assessor.assessor_id,
+        display_name=issued.assessor.display_name,
+        code=issued.code,
+    )
+
+
 def _to_response(invitation: InvitationDTO) -> InvitationResponse:
     return InvitationResponse(**vars(invitation))
 
@@ -149,6 +188,7 @@ def _assessor_response(a: AssessorDTO) -> AssessorResponse:
         kind=a.kind,
         status=a.status,
         expertise=a.expertise,
+        has_access_code=a.has_access_code,
         automated=(
             AutomatedIdentityResponse(
                 name=a.automated.name,
@@ -217,6 +257,11 @@ def change_assessor_role(
             detail="an automated assessor has no role - what it may do is decided by "
             "ratification (ADR-0019)",
         ) from exc
+    except AccessCodeAccountCannotAdminister as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="an account entered with an access code is never an admin (ADR-0071)",
+        ) from exc
     return _assessor_response(assessor)
 
 
@@ -230,7 +275,10 @@ def set_assessor_active(
     changes is that they are offered no new work and no longer get through the door.
     """
     use_case = SetAssessorActive(
-        assessors=SqlAlchemyAssessorRepository(uow.session), publisher=uow.events, uow=uow
+        assessors=SqlAlchemyAssessorRepository(uow.session),
+        publisher=uow.events,
+        uow=uow,
+        access_sessions=SqlAlchemyAccessSessionRepository(uow.session),
     )
     try:
         assessor = use_case(
@@ -294,6 +342,70 @@ def set_assessor_expertise(
             "its declared coverage (ADR-0018)",
         ) from exc
     return _assessor_response(assessor)
+
+
+# ------------------------------------------------------------------------ access codes
+
+
+@admin_router.post(
+    "/access-codes",
+    response_model=list[IssuedAccessCodeResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def issue_access_codes(
+    request: IssueAccessCodesRequest, admin: AdminAssessor, uow: Uow
+) -> list[IssuedAccessCodeResponse]:
+    """Create a batch of accounts, each entered with a code we issue (ADR-0071).
+
+    The answer is the only place the codes ever exist in plain text: the console offers them
+    to the admin once, to hand to whoever distributes them, and only their hashes are kept.
+    """
+    use_case = IssueAccessCodes(
+        assessors=SqlAlchemyAssessorRepository(uow.session),
+        codes=SqlAlchemyAccessCodeRepository(uow.session),
+        publisher=uow.events,
+        uow=uow,
+    )
+    try:
+        issued = use_case(
+            IssueAccessCodesCommand(
+                prefix=request.prefix, count=request.count, issued_by=admin.assessor_id
+            )
+        )
+    except InvalidAccessCodeBatch as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return [_issued_response(i) for i in issued]
+
+
+@admin_router.post("/assessors/{assessor_id}/access-code", response_model=IssuedAccessCodeResponse)
+def reissue_access_code(
+    assessor_id: UUID, admin: AdminAssessor, uow: Uow
+) -> IssuedAccessCodeResponse:
+    """A new code for one account. The old one, and every session it opened, stop working."""
+    use_case = ReissueAccessCode(
+        assessors=SqlAlchemyAssessorRepository(uow.session),
+        codes=SqlAlchemyAccessCodeRepository(uow.session),
+        sessions=SqlAlchemyAccessSessionRepository(uow.session),
+        publisher=uow.events,
+        uow=uow,
+    )
+    try:
+        issued = use_case(
+            ReissueAccessCodeCommand(assessor_id=assessor_id, issued_by=admin.assessor_id)
+        )
+    except AssessorNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="assessor not found"
+        ) from exc
+    except NotAnAccessCodeAccount as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="this account signs in through an identity provider and has no access "
+            "code to replace",
+        ) from exc
+    return _issued_response(issued)
 
 
 # ------------------------------------------------------------------------- invitations

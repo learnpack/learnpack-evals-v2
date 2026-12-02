@@ -34,6 +34,7 @@ def to_dto(assessor) -> AssessorDTO:  # noqa: ANN001 — domain entity
             if str(assessor.kind) == "automated"
             else None
         ),
+        has_access_code=assessor.holds_access_code,
     )
 
 

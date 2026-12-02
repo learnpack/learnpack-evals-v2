@@ -18,6 +18,11 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
+# The credential an access code is (ADR-0071): issued by us, never by an identity provider.
+# Named here and not in an adapter because the rule it carries is a rule of the aggregate —
+# an account somebody enters with a code we handed out can never administer.
+ACCESS_CODE_PROVIDER = "access_code"
+
 
 class Role(StrEnum):
     ADMIN = "admin"
@@ -43,6 +48,11 @@ class Status(StrEnum):
 
 class InvalidAssessor(Exception):
     """The assessor breaks an invariant of its aggregate."""
+
+
+class AccessCodeAccountCannotAdminister(InvalidAssessor):
+    """An access code is a credential somebody else hands on, to people we never identify
+    (ADR-0071 §5). Whoever holds it may answer what they are assigned and nothing more."""
 
 
 @dataclass
@@ -82,6 +92,10 @@ class Assessor:
                 self.status = Status(self.status)
             except ValueError as exc:
                 raise InvalidAssessor(f"unknown status: {self.status!r}") from exc
+        if self.holds_access_code and self.role is Role.ADMIN:
+            raise AccessCodeAccountCannotAdminister(
+                "an account entered with an access code cannot be an admin (ADR-0071)"
+            )
         if self.kind is Kind.HUMAN:
             if not (self.auth_provider or "").strip() or not (self.auth_subject or "").strip():
                 raise InvalidAssessor(
@@ -104,6 +118,12 @@ class Assessor:
     @property
     def is_active(self) -> bool:
         return self.status is Status.ACTIVE
+
+    @property
+    def holds_access_code(self) -> bool:
+        """Whether this account is entered with a code we issued rather than an identity
+        provider's session (ADR-0071)."""
+        return self.auth_provider == ACCESS_CODE_PROVIDER
 
     def deactivate(self) -> None:
         """Withdraw this assessor from the future. Idempotent.
@@ -137,9 +157,14 @@ class Assessor:
     def assign_role(self, role: Role | str) -> None:
         """Change the role. An admin act, never the login flow (ADR-0050)."""
         try:
-            self.role = Role(role)
+            wanted = Role(role)
         except ValueError as exc:
             raise InvalidAssessor(f"unknown role: {role!r}") from exc
+        if self.holds_access_code and wanted is Role.ADMIN:
+            raise AccessCodeAccountCannotAdminister(
+                "an account entered with an access code cannot be an admin (ADR-0071)"
+            )
+        self.role = wanted
 
     def update_profile(self, email: str | None, display_name: str | None) -> bool:
         """Refresh the profile from the identity provider. True if anything changed."""

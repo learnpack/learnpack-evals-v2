@@ -16,7 +16,10 @@ from uuid import UUID
 
 from app.modules.identity.application.dtos import AssessorDTO
 from app.modules.identity.application.errors import AssessorNotFound, NotAHumanAssessor
-from app.modules.identity.application.ports import AssessorRepositoryPort
+from app.modules.identity.application.ports import (
+    AccessSessionRepositoryPort,
+    AssessorRepositoryPort,
+)
 from app.modules.identity.application.queries import to_dto
 from app.modules.identity.domain import events
 from app.modules.identity.domain.assessor import Kind
@@ -48,10 +51,15 @@ class SetAssessorActive:
         assessors: AssessorRepositoryPort,
         publisher: EventPublisherPort,
         uow: UnitOfWorkPort,
+        access_sessions: AccessSessionRepositoryPort | None = None,
     ) -> None:
         self._assessors = assessors
         self._publisher = publisher
         self._uow = uow
+        # Only an access-code account has sessions of ours to close (ADR-0071). Without them
+        # the door still refuses a deactivated account, but a reactivation would bring back
+        # whatever sessions it had — so leaving closes them, and coming back means a sign-in.
+        self._access_sessions = access_sessions
 
     def __call__(self, command: SetAssessorActiveCommand) -> AssessorDTO:
         assessor = self._assessors.get_by_id(command.assessor_id)
@@ -69,6 +77,8 @@ class SetAssessorActive:
             if assessor.is_admin and self._assessors.count_admins() <= 1:
                 raise CannotDeactivateLastAdmin(str(command.assessor_id))
             assessor.deactivate()
+            if assessor.holds_access_code and self._access_sessions is not None:
+                self._access_sessions.delete_for(assessor.id)
             event = events.assessor_deactivated(assessor, command.changed_by)
         else:
             assessor.reactivate()

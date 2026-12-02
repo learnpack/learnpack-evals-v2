@@ -9,13 +9,21 @@ layer is allowed (dependencies point inwards, ARCHITECTURE.md §1). This is the 
 """
 
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import get_settings
+from app.modules.identity.application.access_codes import ResolveAccessSession
 from app.modules.identity.application.dtos import AssessorDTO
+from app.modules.identity.application.queries import to_dto
 from app.modules.identity.application.resolve_assessor import ExternalIdentity, ResolveAssessor
+from app.modules.identity.domain.access_code import is_session_token
+from app.modules.identity.domain.assessor import ACCESS_CODE_PROVIDER
+from app.modules.identity.infrastructure.access_code_repository import (
+    SqlAlchemyAccessSessionRepository,
+)
 from app.modules.identity.infrastructure.invitation_repository import (
     SqlAlchemyInvitationRepository,
 )
@@ -27,20 +35,51 @@ from app.platform.uow import UnitOfWork, get_uow
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+# Which adapter answered, stamped onto the claims by `get_verified_claims` and by nothing
+# else — so a claim of that name inside a Clerk JWT can never choose the provider.
+PROVIDER = "provider"
+
+
+def access_session_claims(token: str, uow: UnitOfWork) -> dict[str, Any]:
+    """The claims of a session opened with an access code (ADR-0071), or a 401.
+
+    Separate from `get_verified_claims` so the test seam that replaces that dependency can
+    still send these tokens through the real thing.
+    """
+    assessor_id = ResolveAccessSession(SqlAlchemyAccessSessionRepository(uow.session))(token)
+    if assessor_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="this session has ended - sign in with your access code again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return {PROVIDER: ACCESS_CODE_PROVIDER, "assessor_id": str(assessor_id)}
+
+
 def get_verified_claims(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     verifier: Annotated[ClerkTokenVerifier, Depends(get_verifier)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> dict[str, Any]:
-    """The only place a request becomes an identity — Clerk's JWT or, in local mode, a header.
+    """The only place a request becomes an identity — Clerk's JWT, a session opened with an
+    access code, or, in local mode, a header.
 
     The choice is made per request (not at import time) so the mode is testable without
     rebuilding the app. In `clerk` mode the dev header is not read at all: this is a second
     adapter, not a fallback that could be triggered by omitting the token (ADR-0008).
+
+    **An access-code session is recognised by its prefix, before the mode** (ADR-0071 §4). A
+    Clerk token is a JWT and always begins `eyJ`, so the two cannot be mistaken for each other,
+    and a token that fails one verifier is never tried against the other.
     """
+    if credentials is not None and is_session_token(credentials.credentials):
+        return access_session_claims(credentials.credentials, uow)
+
+    mode = get_settings().auth_mode
     if get_settings().is_local_auth:
         try:
-            return dict(claims_from_header(request))
+            return {**claims_from_header(request), PROVIDER: mode}
         except InvalidToken as exc:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -54,7 +93,7 @@ def get_verified_claims(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        return verifier.verify(credentials.credentials)
+        return {**verifier.verify(credentials.credentials), PROVIDER: mode}
     except InvalidToken as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -135,10 +174,46 @@ def get_current_assessor(
     it reads as unverified, which refuses to redeem rather than trusting an address nobody
     vouched for.
     """
+    if claims.get(PROVIDER) == ACCESS_CODE_PROVIDER:
+        assessor = _access_code_assessor(claims, uow)
+    else:
+        assessor = _resolve_external_identity(claims, uow)
+
+    # Offboarding is a state, not a deletion (ADR-0051) — and a state that only removed
+    # somebody from pickers would be cosmetic: their credential would still open every
+    # door. Refused here, at the one place a request becomes an identity, so no handler can
+    # be the one that forgot.
+    if not assessor.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="this account is deactivated",
+        )
+    return assessor
+
+
+def _access_code_assessor(claims: dict[str, Any], uow: UnitOfWork) -> AssessorDTO:
+    """The account a live access-code session belongs to (ADR-0071).
+
+    Only ever **found**, never created: an access-code account is born with its credential,
+    by an admin, so a session that names nobody is refused rather than provisioned.
+    """
+    assessor = SqlAlchemyAssessorRepository(uow.session).get_by_id(UUID(claims["assessor_id"]))
+    if assessor is None or not assessor.holds_access_code:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="this session has ended - sign in with your access code again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return to_dto(assessor)
+
+
+def _resolve_external_identity(claims: dict[str, Any], uow: UnitOfWork) -> AssessorDTO:
+    """An identity provider's verified claims, as our `Assessor` — created at first login."""
     identity = ExternalIdentity(
         # Which adapter answered is what the credential's provider means: the same `sub`
-        # from two providers is two people (ADR-0004, ADR-0008).
-        provider=get_settings().auth_mode,
+        # from two providers is two people (ADR-0004, ADR-0008). The test seam replaces
+        # `get_verified_claims` and does not stamp it, hence the mode as the default.
+        provider=claims.get(PROVIDER) or get_settings().auth_mode,
         subject=claims["sub"],
         email=claims.get("email"),
         display_name=claims.get("name"),
@@ -152,18 +227,7 @@ def get_current_assessor(
         # Bootstrap allowlist: only ever applied when creating a new assessor.
         bootstrap_admins=get_settings().bootstrap_admin_emails,
     )
-    assessor = resolve(identity)
-
-    # Offboarding is a state, not a deletion (ADR-0051) — and a state that only removed
-    # somebody from pickers would be cosmetic: their credential would still open every
-    # door. Refused here, at the one place a request becomes an identity, so no handler can
-    # be the one that forgot.
-    if not assessor.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="this account is deactivated",
-        )
-    return assessor
+    return resolve(identity)
 
 
 def require_admin(

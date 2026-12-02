@@ -9,7 +9,7 @@ import {
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
-import { useAuthHeaders } from "@/lib/auth";
+import { useAuthHeaders, useOnUnauthorized } from "@/lib/auth";
 import { ApiError, apiFetch, type RequestOptions } from "./client";
 import type {
   AcceptExtractionResponse,
@@ -42,6 +42,8 @@ import type {
   InstrumentResponse,
   InvitationResponse,
   InviteAssessorRequest,
+  IssueAccessCodesRequest,
+  IssuedAccessCode,
   Me,
   MintDatasetVersionRequest,
   OpenCampaignRequest,
@@ -85,11 +87,19 @@ import type {
 /** A fetcher that injects the current identity headers on every call (see `lib/auth`). */
 export function useApi() {
   const getAuthHeaders = useAuthHeaders();
+  const onUnauthorized = useOnUnauthorized();
   return useCallback(
     async <T>(path: string, options: Omit<RequestOptions, "headers"> = {}): Promise<T> => {
-      return apiFetch<T>(path, { ...options, headers: await getAuthHeaders() });
+      try {
+        return await apiFetch<T>(path, { ...options, headers: await getAuthHeaders() });
+      } catch (error) {
+        // The session is over as far as the API is concerned. Whether the page can do anything
+        // about it is the mounted adapter's call; the error still reaches the screen.
+        if (error instanceof ApiError && error.status === 401) onUnauthorized();
+        throw error;
+      }
     },
-    [getAuthHeaders],
+    [getAuthHeaders, onUnauthorized],
   );
 }
 
@@ -731,6 +741,28 @@ export function useInvitations() {
 /** The act that registers a human evaluator. It creates no account — the assessor appears
  *  at that address's first login — so the assessor list is deliberately NOT invalidated
  *  here: nothing about it changed. */
+/** Issue a batch of access-code accounts (ADR-0071). The codes are answered once. */
+export function useIssueAccessCodes() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: (body: IssueAccessCodesRequest) =>
+      api<IssuedAccessCode[]>("/admin/access-codes", { method: "POST", body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.assessors }),
+  });
+}
+
+/** A new code for one account; the old one and its sessions stop working. */
+export function useReissueAccessCode() {
+  const api = useApi();
+  return useMutation({
+    retry: false,
+    mutationFn: (assessorId: Uuid) =>
+      api<IssuedAccessCode>(`/admin/assessors/${assessorId}/access-code`, { method: "POST" }),
+  });
+}
+
 export function useInviteAssessor() {
   const api = useApi();
   const qc = useQueryClient();

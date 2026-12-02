@@ -1,4 +1,5 @@
-import { AcceptInvitationScreen, IS_LOCAL_AUTH } from "@/lib/auth";
+import { IS_LOCAL_AUTH } from "@/lib/auth";
+import { AcceptInvitationScreen } from "@/lib/auth/account";
 
 /**
  * Where an invitation email lands (ADR-0049).
