@@ -39,8 +39,9 @@ account is a human `Assessor` whose credential is `(access_code, <opaque subject
 1. **Issuing is an act of the console**, `POST /admin/access-codes {prefix, count}`. It creates
    the accounts at once — `evaluator`, no address, named only `PREFIX-01`, `PREFIX-02`… with
    the numbering continuing an earlier batch of the same prefix — and answers each plain code
-   **once**. The prefix is letters, digits and dashes, so a batch label cannot hold a person's
-   name. Because the account exists from the start, it can be assigned a course before anybody
+   **once**. The prefix is letters, digits and dashes — a label, not free text — and the
+   console says it names a batch, never a person; no rule can tell the two apart, so that
+   much rests on the admin. Because the account exists from the start, it can be assigned a course before anybody
    signs in with it (ADR-0067).
 2. **This is not the pre-seeding ADR-0007 refused.** That refusal was about a row linked to a
    person *later*, by email, at their first login. Here nothing is linked later: the credential
@@ -83,8 +84,8 @@ account is a human `Assessor` whose credential is `(access_code, <opaque subject
 
 ## Consequences
 
-- (+) The partner's condition holds: the store and Clerk hold a batch label and two hashes,
-  and only the partner knows who holds which code. Every evaluation still names one account.
+- (+) The partner's condition holds: the store holds a batch label and two hashes, Clerk
+  holds nothing at all, and only the partner knows who holds which code. Every evaluation still names one account.
 - (+) Nothing changes for anybody who signs in through Clerk: no instance setting moves, and
   the Clerk branch of the door is the same code it was.
 - (+) The accounts are ordinary assessors for everything downstream — assignments, the course
