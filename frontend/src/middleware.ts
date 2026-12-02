@@ -52,6 +52,11 @@ function routeForCodes(request: NextRequest): NextResponse | null {
   const route = routeCodeRequest(request.nextUrl.pathname, {
     session,
     device: Boolean(request.cookies.get(CODE_DEVICE_COOKIE)?.value),
+    // Clerk's session cookie, by name only — it is read, never validated or written here.
+    // Clerk names it `__session`, and also `__session_<suffix>` per instance.
+    account: request.cookies
+      .getAll()
+      .some((c) => c.name === "__session" || c.name.startsWith("__session_")),
   });
   if (route === null) return null;
 
@@ -74,8 +79,15 @@ function respond(route: CodeRoute, request: NextRequest): NextResponse {
   switch (route.kind) {
     case "pass":
       return NextResponse.next();
-    case "rewrite":
-      return NextResponse.rewrite(new URL(`${route.to}${request.nextUrl.search}`, request.url));
+    case "rewrite": {
+      const response = NextResponse.rewrite(
+        new URL(`${route.to}${request.nextUrl.search}`, request.url),
+      );
+      // The same URL now answers two different pages depending on a cookie. Never let a cache
+      // keep the code tree's answer under an address an expert also opens.
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    }
     case "redirect":
       return NextResponse.redirect(new URL(route.to, request.url));
   }

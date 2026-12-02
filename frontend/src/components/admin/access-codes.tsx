@@ -49,14 +49,15 @@ export function IssueAccessCodesForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    issue.mutate(
-      { prefix: prefix.trim(), count: Number(count) },
-      {
-        onSuccess: onIssued,
-        onError: (err) =>
-          toast.error("Could not issue the codes.", { description: (err as ApiError).message }),
-      },
-    );
+    // A promise rather than `mutate`'s callbacks: those are dropped if this form unmounts
+    // while the request is in flight — the dialog closed with Escape — and the accounts would
+    // exist with codes nobody ever saw. `onIssued` belongs to the section, which stays.
+    issue
+      .mutateAsync({ prefix: prefix.trim(), count: Number(count) })
+      .then(onIssued)
+      .catch((err) =>
+        toast.error("Could not issue the codes.", { description: (err as ApiError).message }),
+      );
   }
 
   return (

@@ -36,9 +36,13 @@ Clerk's middleware ever runs.**
    control that the check still recognises Clerk.
 3. **The middleware asks `routeCodeRequest` first**, and a non-null answer is final:
    - with a code session, `/evaluations…` is **rewritten** into the code tree, so the address
-     bar shows the same URL an expert sees, and every other path redirects there;
+     bar shows the same URL an expert sees, and every other path redirects there. The
+     rewritten answer is `Cache-Control: private, no-store`: one URL now answers two pages by
+     cookie, and no cache may keep the code tree's under an address an expert also opens;
    - without one, `/enter` passes, and a browser carrying the **device marker** is sent to
-     `/enter` instead of to Clerk — except `/sign-in`, asked for by name;
+     `/enter` instead of to Clerk — except `/sign-in`, asked for by name, and except when the
+     browser also holds Clerk's session cookie (read by name, never validated or written):
+     whoever signed in with an account since is that account;
    - `/accept-invitation` is always Clerk's, whatever the cookies, so an invitation opened on a
      device that once held a code still becomes an account;
    - with no code cookies the answer is `null` and the middleware is what it was.

@@ -53,7 +53,7 @@ and it asks `src/lib/auth/code-routing.ts` first:
   sends it back there;
 - a browser that once held a code (the `evals_code_device` marker, written by the middleware)
   is sent to `/enter` when its session has ended, instead of to Clerk's sign-in — unless it
-  asks for `/sign-in` by name;
+  asks for `/sign-in` by name, or holds a Clerk session since;
 - `/accept-invitation` is always Clerk's, and with no code cookies at all the middleware does
   exactly what it did before codes existed.
 

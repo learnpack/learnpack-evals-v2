@@ -36,6 +36,9 @@ export type CodeRoute =
 export interface CodeCookies {
   session: boolean;
   device: boolean;
+  /** Whether this browser also holds an account session (Clerk's). It voids the marker: an
+   *  admin who once tried a code and has since signed in with their account is that account. */
+  account: boolean;
 }
 
 function within(pathname: string, prefix: string): boolean {
@@ -59,7 +62,7 @@ export function routeCodeRequest(pathname: string, cookies: CodeCookies): CodeRo
   if (within(pathname, CODE_TREE)) return { kind: "redirect", to: ENTER_PATH };
   // A holder whose session ended comes back to the code door, not to Clerk's — except when
   // they ask for Clerk's sign-in by name, which is how the marker is left behind.
-  if (cookies.device && !within(pathname, "/sign-in")) {
+  if (cookies.device && !cookies.account && !within(pathname, "/sign-in")) {
     return { kind: "redirect", to: ENTER_PATH };
   }
   return null;
