@@ -57,7 +57,9 @@ def normalize_access_code(raw: str) -> str | None:
     a body that happened to begin with the same letters. Lookalikes are mapped after that,
     because the prefix itself contains an `L`.
     """
-    cleaned = "".join(ch for ch in (raw or "").upper() if ch not in " -_\t\r\n")
+    # Letters and digits only: whatever separates the groups — a dash, an en dash a word
+    # processor put there, a non-breaking space from an email — is not part of the code.
+    cleaned = "".join(ch for ch in (raw or "").upper() if ch.isalnum())
     if len(cleaned) == len(CODE_PREFIX) + CODE_LENGTH and cleaned.startswith(CODE_PREFIX):
         cleaned = cleaned[len(CODE_PREFIX) :]
     cleaned = cleaned.translate(_LOOKALIKES)
