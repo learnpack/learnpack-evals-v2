@@ -12,12 +12,13 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api/client";
 import type { DevIdentity } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/states";
+import { AuthAdapterProvider, ignoreUnauthorized, type AuthAdapter } from "./context";
 import { DEV_USER_COOKIE, DEV_USER_HEADER } from "./mode";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -52,16 +53,20 @@ function useIdentities() {
   });
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+/** Read at call time, not at render: the cookie can change without a re-render. */
+async function getHeaders(): Promise<Record<string, string>> {
+  const email = readDevUser();
+  return email ? { [DEV_USER_HEADER]: email } : {};
 }
 
-export function useAuthHeaders() {
-  // Read at call time, not at render: the cookie can change without a re-render.
-  return useCallback(async (): Promise<Record<string, string>> => {
-    const email = readDevUser();
-    return email ? { [DEV_USER_HEADER]: email } : {};
-  }, []);
+const LOCAL_ADAPTER: AuthAdapter = {
+  getHeaders,
+  UserMenu: LocalUserMenu,
+  onUnauthorized: ignoreUnauthorized,
+};
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  return <AuthAdapterProvider value={LOCAL_ADAPTER}>{children}</AuthAdapterProvider>;
 }
 
 /**
@@ -75,7 +80,7 @@ function useCurrentDevUser(): string | null {
   return email;
 }
 
-export function UserMenu() {
+function LocalUserMenu() {
   const [open, setOpen] = useState(false);
   const { data: identities } = useIdentities();
   const current = useCurrentDevUser();

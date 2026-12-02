@@ -9,7 +9,7 @@ import {
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
-import { useAuthHeaders } from "@/lib/auth";
+import { useAuthHeaders, useOnUnauthorized } from "@/lib/auth";
 import { ApiError, apiFetch, type RequestOptions } from "./client";
 import type {
   AcceptExtractionResponse,
@@ -85,11 +85,19 @@ import type {
 /** A fetcher that injects the current identity headers on every call (see `lib/auth`). */
 export function useApi() {
   const getAuthHeaders = useAuthHeaders();
+  const onUnauthorized = useOnUnauthorized();
   return useCallback(
     async <T>(path: string, options: Omit<RequestOptions, "headers"> = {}): Promise<T> => {
-      return apiFetch<T>(path, { ...options, headers: await getAuthHeaders() });
+      try {
+        return await apiFetch<T>(path, { ...options, headers: await getAuthHeaders() });
+      } catch (error) {
+        // The session is over as far as the API is concerned. Whether the page can do anything
+        // about it is the mounted adapter's call; the error still reaches the screen.
+        if (error instanceof ApiError && error.status === 401) onUnauthorized();
+        throw error;
+      }
     },
-    [getAuthHeaders],
+    [getAuthHeaders, onUnauthorized],
   );
 }
 

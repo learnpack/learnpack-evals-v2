@@ -39,8 +39,8 @@ including `http://localhost:3000`.
 they are two because the people arriving at them are in different states: one **has** an
 account, the other is being given one. Under Clerk that is literally `<SignIn/>` versus
 `<SignUp/>` — an invitation ticket arrives as `__clerk_status=sign_up`, and the sign-in form
-cannot complete it. Both go through the seam in `src/lib/auth/`, so neither page imports
-`@clerk/nextjs`.
+cannot complete it. Both take their screen from `src/lib/auth/account.tsx`, so neither page
+imports `@clerk/nextjs` itself.
 
 ## Local mode: no Clerk (ADR-0008)
 
@@ -59,11 +59,15 @@ The list also offers the addresses that were **invited and have never signed in*
 registration flow is walked end to end with no accounts and no cloud: the `Assessor` is born
 at that first login, already carrying the role and expertise the invitation named.
 
-Any other value — or none — uses Clerk. The seam is in `src/lib/auth/`: `mode.ts` decides
-and the `clerk.tsx` / `local.tsx` adapters expose the same interface (`AuthProvider`,
-`useAuthHeaders`, `UserMenu`, `SignInScreen`). **No component imports `@clerk/nextjs`
-directly**; everything goes through `@/lib/auth`, so switching modes touches no feature
-code.
+Any other value — or none — uses Clerk. The seam is in `src/lib/auth/`, and it is a React
+context: `context.tsx` declares what every screen asks — `useAuthHeaders`, `UserMenu`,
+`useOnUnauthorized` — and the root layout of each page tree mounts the one provider that
+fills it. The account tree (`src/app/(account)/`) mounts `AccountAuthProvider` from
+`account.tsx`, where `mode.ts` picks the `clerk.tsx` or `local.tsx` adapter; those two also
+supply `SignInScreen` and `AcceptInvitationScreen`. **No component imports `@clerk/nextjs`
+directly, and only `account.tsx` imports the adapters**; everything else goes through
+`@/lib/auth`, so switching modes touches no feature code, and a page tree that does not mount
+the account provider never ships Clerk at all.
 
 ## Clerk (ADR-0004) — read before the first login
 

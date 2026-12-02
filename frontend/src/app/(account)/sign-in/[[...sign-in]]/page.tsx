@@ -1,4 +1,5 @@
-import { IS_LOCAL_AUTH, SignInScreen } from "@/lib/auth";
+import { IS_LOCAL_AUTH } from "@/lib/auth";
+import { SignInScreen } from "@/lib/auth/account";
 
 export default function SignInPage() {
   return (
