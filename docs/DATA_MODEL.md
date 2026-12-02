@@ -34,7 +34,7 @@ erDiagram
 
 | Module | Tables |
 |---|---|
-| identity | `assessors`, `assessor_invitations` |
+| identity | `assessors`, `assessor_invitations`, `access_codes`, `access_sessions` |
 | course_session | `course_seats` |
 | evaluand_registry | `contents`, `content_package_artifacts`, `generators`, `generator_versions`, `generation_briefs` |
 | evaluation_design | `pedagogical_frameworks`, `pedagogical_dimensions`, `qualities`, `data_requirements`, `instrument_versions`, `instrument_claims`, `instrument_criteria`, `instrument_bindings`, `rubric_versions`, `rubric_items` |
@@ -53,9 +53,11 @@ Reporting owns no tables: it aggregates through query ports (ADR-0006).
 ```mermaid
 erDiagram
     assessors ||--o{ assessor_invitations : "invited_by / accepted_by"
+    assessors ||--o| access_codes : "assessor_id"
+    assessors ||--o{ access_sessions : "assessor_id"
     assessors {
         uuid id PK
-        text auth_provider "clerk | local; null when automated"
+        text auth_provider "clerk | local | access_code; null when automated"
         text auth_subject "the provider's subject; null when automated"
         text email
         text display_name
@@ -79,6 +81,18 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    access_codes {
+        uuid assessor_id PK "FK; one code per account"
+        text code_hash "sha256 of the normalized code; unique"
+        uuid issued_by FK
+        timestamptz issued_at
+    }
+    access_sessions {
+        text token_hash PK "sha256 of the session token"
+        uuid assessor_id FK
+        timestamptz created_at
+        timestamptz expires_at "absolute, never renewed"
+    }
 ```
 
 - Human: `(auth_provider, auth_subject)` required and unique together — the credential names
@@ -93,6 +107,14 @@ erDiagram
   on `lower(email) where status = 'pending'` — at most one pending invitation per address,
   and accepting or revoking frees it again. **There is no `expired` value**: expiry is
   derived from `expires_at` whenever it is read.
+- **`access_codes` and `access_sessions` are the credential this system issues** (ADR-0071).
+  An account entered with an access code is a human assessor born **with** its credential
+  (`auth_provider = 'access_code'`, an opaque `auth_subject`), with no `email`. Only hashes are
+  stored — of the code and of the session token — and re-issuing a code replaces the
+  `access_codes` row and deletes the account's sessions. A session past `expires_at` is never
+  found again, and expired rows are pruned when a new session is opened. A CHECK on
+  `assessors` (`ck_assessors_access_code_is_never_admin`) keeps such an account an `evaluator`.
+  Neither table has a column for an address, a device or a network origin.
 
 ## 3. evaluand_registry
 

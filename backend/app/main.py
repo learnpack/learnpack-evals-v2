@@ -36,6 +36,7 @@ from app.modules.evaluation_studies.infrastructure.router import (
 )
 from app.modules.evaluation_studies.infrastructure.router import router as evaluation_studies_router
 from app.modules.golden_dataset.infrastructure.router import router as golden_dataset_router
+from app.modules.identity.infrastructure.access_router import access_router
 from app.modules.identity.infrastructure.router import admin_router as identity_admin_router
 from app.modules.orchestration.infrastructure.router import (
     admin_router as orchestration_admin_router,
@@ -130,6 +131,7 @@ app.include_router(evaluation_studies_router)
 app.include_router(studies_matching_router)
 app.include_router(content_profiling_router)
 app.include_router(identity_admin_router)
+app.include_router(access_router)  # public: signing in with an access code (ADR-0071)
 app.include_router(datasets_admin_router)
 app.include_router(orchestration_admin_router)
 app.include_router(orchestration_evaluator_router)

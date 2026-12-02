@@ -43,6 +43,10 @@ class AssessorDTO:
     expertise: str | None = None
     # Present exactly when `kind == "automated"`.
     automated: AutomatedIdentity | None = None
+    # Entered with a code we issued rather than an identity provider's session (ADR-0071).
+    # The console needs it to offer a new code instead of a role: such an account is never an
+    # admin, and what can be done for somebody who lost theirs is to issue another.
+    has_access_code: bool = False
 
     @property
     def is_admin(self) -> bool:

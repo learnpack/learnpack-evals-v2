@@ -110,3 +110,23 @@ def invitation_accepted(invitation: Invitation) -> DomainEvent:
         invitation,
         assessorId=str(invitation.accepted_by) if invitation.accepted_by else None,
     )
+
+
+def access_code_issued(assessor: Assessor, issued_by: UUID, *, replaced: bool) -> DomainEvent:
+    """An account received a code, at its creation or as a replacement (ADR-0071).
+
+    The code itself is never carried: an outbox row is read by whoever can read the store, and
+    the whole point of keeping only a hash is that nobody can. `replaced` says whether an
+    earlier code stopped working at this moment, which is what an audit of a lost code asks.
+    """
+    return DomainEvent(
+        event_type="AccessCodeIssued",
+        aggregate_type=ASSESSOR_AGGREGATE,
+        aggregate_id=str(assessor.id),
+        payload={
+            "assessorId": str(assessor.id),
+            "displayName": assessor.display_name,
+            "issuedBy": str(issued_by),
+            "replaced": replaced,
+        },
+    )
