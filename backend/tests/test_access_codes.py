@@ -66,6 +66,8 @@ def test_a_code_survives_being_retyped():
 
     assert normalize_access_code(spaced) == body
     assert normalize_access_code(code.lower()) == body
+    # Pasted out of a word processor or an email: an en dash and a non-breaking space.
+    assert normalize_access_code(code.replace("-", "–", 2).replace("-", " ")) == body
 
 
 @pytest.mark.parametrize(
@@ -213,7 +215,7 @@ def test_a_second_batch_under_the_same_prefix_continues_the_numbering(issue, uni
 
 
 @pytest.mark.parametrize("prefix", ["", "Ana Pérez", "x" * 40, "-A"])
-def test_a_prefix_that_could_hold_a_person_is_refused(admin, prefix):
+def test_a_prefix_with_spaces_or_symbols_is_refused(admin, prefix):
     response = admin.post("/admin/access-codes", json={"prefix": prefix, "count": 1})
     assert response.status_code == 422
 

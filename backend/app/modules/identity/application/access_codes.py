@@ -39,9 +39,9 @@ from app.shared.domain.ids import new_id
 
 logger = logging.getLogger(__name__)
 
-# What a batch may be called: it becomes every account's name (`PANEL-A-01`), and a name made
-# of anything else would invite the one thing these accounts exist to avoid — somebody typing
-# a person's name into it.
+# What a batch may be called: it becomes every account's name (`PANEL-A-01`). Letters, digits
+# and dashes keep it a label — no spaces, no accents — though no rule can tell a label from a
+# name written as one; the console says what it is for.
 _PREFIX = re.compile(r"^[A-Z0-9]+(?:-[A-Z0-9]+)*$")
 MAX_PREFIX_LENGTH = 24
 MAX_BATCH = 50
