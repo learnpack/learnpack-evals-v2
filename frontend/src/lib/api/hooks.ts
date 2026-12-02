@@ -42,6 +42,8 @@ import type {
   InstrumentResponse,
   InvitationResponse,
   InviteAssessorRequest,
+  IssueAccessCodesRequest,
+  IssuedAccessCode,
   Me,
   MintDatasetVersionRequest,
   OpenCampaignRequest,
@@ -739,6 +741,28 @@ export function useInvitations() {
 /** The act that registers a human evaluator. It creates no account — the assessor appears
  *  at that address's first login — so the assessor list is deliberately NOT invalidated
  *  here: nothing about it changed. */
+/** Issue a batch of access-code accounts (ADR-0071). The codes are answered once. */
+export function useIssueAccessCodes() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: (body: IssueAccessCodesRequest) =>
+      api<IssuedAccessCode[]>("/admin/access-codes", { method: "POST", body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.assessors }),
+  });
+}
+
+/** A new code for one account; the old one and its sessions stop working. */
+export function useReissueAccessCode() {
+  const api = useApi();
+  return useMutation({
+    retry: false,
+    mutationFn: (assessorId: Uuid) =>
+      api<IssuedAccessCode>(`/admin/assessors/${assessorId}/access-code`, { method: "POST" }),
+  });
+}
+
 export function useInviteAssessor() {
   const api = useApi();
   const qc = useQueryClient();

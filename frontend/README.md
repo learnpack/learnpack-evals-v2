@@ -33,14 +33,34 @@ reads is present.
 The backend must be running (`../backend`, `:8000` by default) with `ALLOWED_ORIGINS`
 including `http://localhost:3000`.
 
-## The two doors
+## The doors
 
-`/sign-in` and `/accept-invitation` are the only routes the middleware leaves public, and
-they are two because the people arriving at them are in different states: one **has** an
-account, the other is being given one. Under Clerk that is literally `<SignIn/>` versus
+`/sign-in` and `/accept-invitation` are the two doors of an **account**, and they are two
+because the people arriving at them are in different states: one **has** an account, the
+other is being given one. Under Clerk that is literally `<SignIn/>` versus
 `<SignUp/>` — an invitation ticket arrives as `__clerk_status=sign_up`, and the sign-in form
 cannot complete it. Both take their screen from `src/lib/auth/account.tsx`, so neither page
 imports `@clerk/nextjs` itself.
+
+`/enter` is the third door, for somebody holding an **access code** (ADR-0071, ADR-0072). It
+belongs to a page tree of its own, `src/app/(code)/`, whose root layout mounts the code
+adapter (`src/lib/auth/code.tsx`) where the account tree mounts Clerk — so a browser that
+enters with a code never loads Clerk. The middleware decides which tree a request reaches,
+and it asks `src/lib/auth/code-routing.ts` first:
+
+- a browser with a code session sees only its assignments: `/evaluations…` is rewritten into
+  the code tree (`/code-session/evaluations…`, same address in the bar), and every other path
+  sends it back there;
+- a browser that once held a code (the `evals_code_device` marker, written by the middleware)
+  is sent to `/enter` when its session has ended, instead of to Clerk's sign-in — unless it
+  asks for `/sign-in` by name;
+- `/accept-invitation` is always Clerk's, and with no code cookies at all the middleware does
+  exactly what it did before codes existed.
+
+The table in `code-routing.test.ts` pins all of it (`npm test`), and `npm run build` fails if
+any chunk of the code tree carries Clerk (`scripts/check-code-bundle.mjs`). Hand out the
+`/enter` link with the codes: a fresh browser opening the bare domain has no cookie to be
+recognised by, and lands on Clerk's sign-in.
 
 ## Local mode: no Clerk (ADR-0008)
 

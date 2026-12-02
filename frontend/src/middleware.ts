@@ -5,6 +5,13 @@ import {
   type NextMiddleware,
   type NextRequest,
 } from "next/server";
+import {
+  CODE_DEVICE_COOKIE,
+  CODE_DEVICE_MAX_AGE,
+  CODE_SESSION_COOKIE,
+  routeCodeRequest,
+  type CodeRoute,
+} from "@/lib/auth/code-routing";
 import { DEV_USER_COOKIE, IS_LOCAL_AUTH } from "@/lib/auth/mode";
 
 // Everything except the two doors requires a session. `/accept-invitation` is the second
@@ -35,7 +42,48 @@ function protectLocally(request: NextRequest) {
   return NextResponse.next();
 }
 
+/**
+ * Access codes first (ADR-0072). When the request is theirs, the answer is final and neither
+ * branch below runs — in particular Clerk's middleware never sees it, so a code holder's
+ * browser is never redirected to Clerk.
+ */
+function routeForCodes(request: NextRequest): NextResponse | null {
+  const session = Boolean(request.cookies.get(CODE_SESSION_COOKIE)?.value);
+  const route = routeCodeRequest(request.nextUrl.pathname, {
+    session,
+    device: Boolean(request.cookies.get(CODE_DEVICE_COOKIE)?.value),
+  });
+  if (route === null) return null;
+
+  const response = respond(route, request);
+  if (session) {
+    // Renewed on every request that carries a session, from the server: a cookie written by
+    // script would be capped at seven days by Safari, and the marker must outlive the session
+    // for an expired holder to be sent back to `/enter` rather than to Clerk.
+    response.cookies.set(CODE_DEVICE_COOKIE, "1", {
+      path: "/",
+      maxAge: CODE_DEVICE_MAX_AGE,
+      sameSite: "lax",
+      secure: request.nextUrl.protocol === "https:",
+    });
+  }
+  return response;
+}
+
+function respond(route: CodeRoute, request: NextRequest): NextResponse {
+  switch (route.kind) {
+    case "pass":
+      return NextResponse.next();
+    case "rewrite":
+      return NextResponse.rewrite(new URL(`${route.to}${request.nextUrl.search}`, request.url));
+    case "redirect":
+      return NextResponse.redirect(new URL(route.to, request.url));
+  }
+}
+
 export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  const forCodes = routeForCodes(request);
+  if (forCodes) return forCodes;
   return IS_LOCAL_AUTH ? protectLocally(request) : protectWithClerk(request, event);
 }
 

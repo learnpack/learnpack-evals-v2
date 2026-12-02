@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table";
 import { EmptyState, ErrorState, LoadingState, Spinner } from "@/components/ui/states";
 import { InviteForm } from "@/components/admin/invite-form";
+import { IssueAccessCodesForm, IssuedCodesDialog } from "@/components/admin/access-codes";
 import { ApiError } from "@/lib/api/client";
 import {
   useAssessorPackages,
@@ -27,6 +28,7 @@ import {
   useInvitations,
   useMe,
   useRatifyAssessor,
+  useReissueAccessCode,
   useResendInvitation,
   useRevokeInvitation,
   useSetAssessorActive,
@@ -36,6 +38,7 @@ import type {
   AssessorPackageResponse,
   AssessorResponse,
   InvitationResponse,
+  IssuedAccessCode,
   LineageVersion,
   RatificationDelta,
 } from "@/lib/api/types";
@@ -52,7 +55,8 @@ import { TermHint } from "@/components/ui/term-hint";
  * than from the assessors table, so a package nobody ever ratified has no row at all and is
  * precisely the one somebody has to do something about. Human: invite (ADR-0049), which
  * creates no account — the assessor appears at that address's first sign-in, carrying the
- * role and the expertise the invitation declared.
+ * role and the expertise the invitation declared — or issue access codes (ADR-0071), which
+ * creates accounts nobody identifies, each with the code that opens it.
  *
  * Automated stays the default view because ratification is the more frequent act; inviting
  * happens a handful of times per project.
@@ -407,6 +411,8 @@ function RatifyDialog({
 function HumansSection({ assessors }: { assessors: AssessorResponse[] }) {
   const humans = assessors.filter((a) => a.kind === "human");
   const [inviting, setInviting] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [issued, setIssued] = useState<IssuedAccessCode[] | null>(null);
   const invitations = useInvitations();
   // Which row is the reader's own: the one row whose role they may not touch (ADR-0050).
   const me = useMe();
@@ -420,9 +426,17 @@ function HumansSection({ assessors }: { assessors: AssessorResponse[] }) {
       <div>
         <div className="mb-3 flex items-center justify-between gap-4">
           <h2 className="text-lg font-semibold tracking-tight">Waiting to sign in</h2>
-          <Button size="sm" onClick={() => setInviting(true)}>
-            Invite evaluator
-          </Button>
+          <div className="flex gap-2">
+            {/* The other way in (ADR-0071): accounts nobody identifies, each created with a
+                code that whoever recruited them hands out. Registered at once, so they can be
+                assigned courses before anybody signs in. */}
+            <Button size="sm" variant="outline" onClick={() => setIssuing(true)}>
+              Issue access codes
+            </Button>
+            <Button size="sm" onClick={() => setInviting(true)}>
+              Invite evaluator
+            </Button>
+          </div>
         </div>
         {invitations.isLoading ? (
           <LoadingState />
@@ -511,6 +525,22 @@ function HumansSection({ assessors }: { assessors: AssessorResponse[] }) {
       >
         <InviteForm onDone={() => setInviting(false)} />
       </Dialog>
+
+      <Dialog
+        open={issuing}
+        onClose={() => setIssuing(false)}
+        title="Issue access codes"
+        description="Creates evaluator accounts that nobody identifies: no address, no name but the batch's. Each comes with a code, shown once, for whoever recruited them to hand out — only they will know who holds which."
+      >
+        <IssueAccessCodesForm
+          onCancel={() => setIssuing(false)}
+          onIssued={(codes) => {
+            setIssuing(false);
+            setIssued(codes);
+          }}
+        />
+      </Dialog>
+      <IssuedCodesDialog issued={issued} onClose={() => setIssued(null)} />
     </section>
   );
 }
@@ -531,6 +561,9 @@ function RegisteredRow({
   const [leaving, setLeaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [replacing, setReplacing] = useState(false);
+  const [reissued, setReissued] = useState<IssuedAccessCode[] | null>(null);
+  const reissue = useReissueAccessCode();
   const change = useChangeAssessorRole();
   const setActive = useSetAssessorActive();
   const setExpertise = useSetAssessorExpertise();
@@ -566,6 +599,19 @@ function RegisteredRow({
         },
       },
     );
+  }
+
+  function replaceCode() {
+    reissue.mutate(assessor.assessor_id, {
+      onSuccess: (entry) => {
+        setReplacing(false);
+        setReissued([entry]);
+      },
+      onError: (err) => {
+        setReplacing(false);
+        toast.error("Could not issue a new code.", { description: (err as ApiError).message });
+      },
+    });
   }
 
   function confirm() {
@@ -619,10 +665,21 @@ function RegisteredRow({
           </button>
         </TableCell>
         <TableCell className="text-sm text-muted-foreground">
-          {assessor.email ?? "—"}
+          {assessor.has_access_code ? (
+            <Badge variant="outline">access code</Badge>
+          ) : (
+            (assessor.email ?? "—")
+          )}
         </TableCell>
         <TableCell>
-          {isSelf || !active ? (
+          {assessor.has_access_code ? (
+            // Never an admin (ADR-0071): a control that could only ever answer 409 is not
+            // offered at all.
+            <span className="flex items-center gap-2">
+              <Badge variant="secondary">{assessor.role}</Badge>
+              <span className="text-xs text-muted-foreground">entered with a code</span>
+            </span>
+          ) : isSelf || !active ? (
             <span className="flex items-center gap-2">
               <Badge variant={assessor.role === "admin" ? "default" : "secondary"}>
                 {assessor.role}
@@ -644,7 +701,17 @@ function RegisteredRow({
             </Select>
           )}
         </TableCell>
-        <TableCell className="text-right">
+        <TableCell className="space-x-2 text-right">
+          {assessor.has_access_code && active ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={reissue.isPending}
+              onClick={() => setReplacing(true)}
+            >
+              New code
+            </Button>
+          ) : null}
           {isSelf ? null : active ? (
             <Button
               size="sm"
@@ -743,6 +810,35 @@ function RegisteredRow({
           </div>
         </form>
       </Dialog>
+
+      <Dialog
+        open={replacing}
+        onClose={() => setReplacing(false)}
+        title={`A new code for ${who}?`}
+      >
+        <p className="text-sm text-muted-foreground">
+          The code they hold <span className="font-medium text-foreground">stops working</span>
+          , and anybody signed in with it is signed out. Their evaluations and assignments stay
+          exactly as they are — only the way in changes.
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          For a code that was lost. If somebody else is taking their place, deactivate this
+          account and issue a new one instead: one account, one person.
+        </p>
+        <div className="mt-4 flex justify-end gap-2 pt-2">
+          <Button
+            variant="outline"
+            onClick={() => setReplacing(false)}
+            disabled={reissue.isPending}
+          >
+            Cancel
+          </Button>
+          <Button onClick={replaceCode} disabled={reissue.isPending}>
+            {reissue.isPending ? <Spinner /> : null} Issue a new code
+          </Button>
+        </div>
+      </Dialog>
+      <IssuedCodesDialog issued={reissued} onClose={() => setReissued(null)} />
 
       <Dialog open={leaving} onClose={() => setLeaving(false)} title={`Deactivate ${who}?`}>
         <p className="text-sm text-muted-foreground">

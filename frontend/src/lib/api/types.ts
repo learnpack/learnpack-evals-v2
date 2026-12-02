@@ -199,6 +199,22 @@ export interface AssessorResponse {
   expertise: string | null;
   /** Present exactly when `kind === "automated"`. */
   automated: AutomatedIdentity | null;
+  /** Entered with a code we issued (ADR-0071): never an admin, and a lost code is replaced
+   *  rather than recovered. */
+  has_access_code: boolean;
+}
+
+export interface IssueAccessCodesRequest {
+  /** Names the batch: the accounts are called PREFIX-01, PREFIX-02, … */
+  prefix: string;
+  count: number;
+}
+
+/** An account and its code in plain text — which exists only in this answer (ADR-0071). */
+export interface IssuedAccessCode {
+  assessor_id: Uuid;
+  display_name: string | null;
+  code: string;
 }
 
 /** The act that registers a human evaluator (ADR-0049). It is not an account: the assessor
