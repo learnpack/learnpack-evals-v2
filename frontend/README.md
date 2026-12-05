@@ -173,7 +173,10 @@ src/
                                    # sees the name + the id, the evaluator never the id
                                    # (ADR-0059)
     datasets.ts                    # set math over a dataset's version line (ADR-0058)
-    csv.ts                         # the console's one download: quoting, BOM, filename
+    csv.ts                         # files the reader saves: CSV quoting, BOM, filenames,
+                                   # several downloads from one click
+    scale.ts                       # the words an expert answers with — shared by the form
+                                   # and the campaign export, so they cannot drift
     versions.ts                    # courses grouped by the version that made them, and
                                    # which versions a study has actually measured
     generator-declaration.ts       # whether a package's own declaration agrees with the
