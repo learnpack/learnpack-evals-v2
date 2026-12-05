@@ -5,22 +5,14 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { Caveats } from "@/components/admin/campaign-report/caveats";
-import { CollectionBand } from "@/components/admin/campaign-report/collection-band";
-import { CourseList } from "@/components/admin/campaign-report/course-list";
 import { DataExport } from "@/components/admin/campaign-report/data-export";
-import { DimensionProfile } from "@/components/admin/campaign-report/dimension-profile";
-import { ItemAgreement } from "@/components/admin/campaign-report/item-agreement";
-import { Verdict } from "@/components/admin/campaign-report/verdict";
+import { HtmlExport } from "@/components/admin/campaign-report/html-export";
+import { ReportBody } from "@/components/admin/campaign-report/report-body";
 import { useCampaignReport, useDatasets, useGoldenStatus } from "@/lib/api/hooks";
 
-/** One campaign's result (ADR-0060).
- *
- *  Reading order is the argument: what the round has collected, then which items the experts
- *  read the same way, then what they said, then the courses, then what none of it covers.
- *  Agreement comes before the scores because with two experts per course it is the number
- *  that decides whether the scores mean anything.
- */
+/** One campaign's result (ADR-0060). The report itself is `ReportBody`, which the HTML
+ *  copy draws too; this page adds what only makes sense inside the console — the links and
+ *  the downloads. */
 export default function CampaignReportPage({
   params,
 }: {
@@ -48,6 +40,9 @@ export default function CampaignReportPage({
   if (!report.data) return <ErrorState message="Campaign not found." />;
 
   const data = report.data;
+  const scopeText = scopeOrigin
+    ? `${data.quorum.contents_in_scope} courses from ${scopeOrigin.dataset.name} v${scopeOrigin.version.ordinal}`
+    : `${data.quorum.contents_in_scope} courses, chosen before sets were named`;
 
   return (
     <div className="max-w-5xl">
@@ -59,10 +54,15 @@ export default function CampaignReportPage({
       </Link>
 
       <div className="mb-6">
-        <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
-          {data.name}
-          <Badge variant={data.status === "open" ? "success" : "secondary"}>{data.status}</Badge>
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
+            {data.name}
+            <Badge variant={data.status === "open" ? "success" : "secondary"}>
+              {data.status}
+            </Badge>
+          </h1>
+          <HtmlExport report={data} golden={golden.data} scope={scopeText} />
+        </div>
         {data.description ? (
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{data.description}</p>
         ) : null}
@@ -89,25 +89,7 @@ export default function CampaignReportPage({
       </div>
 
       <div className="space-y-6">
-        <CollectionBand report={data} />
-        <Verdict report={data} golden={golden.data} />
-        <ItemAgreement report={data} />
-
-        <div className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">What the panel said</h2>
-            <p className="text-xs text-muted-foreground">
-              Grouped by dimension, as the instrument groups it — read together, never added
-              together. The distribution is beside the mean because on a five-point scale they
-              are not the same information.
-            </p>
-          </div>
-          <DimensionProfile report={data} />
-        </div>
-
-        <CourseList report={data} />
-        <Caveats report={data} />
-
+        <ReportBody report={data} golden={golden.data} />
         <DataExport report={data} />
       </div>
     </div>

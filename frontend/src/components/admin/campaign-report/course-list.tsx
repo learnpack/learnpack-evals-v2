@@ -20,7 +20,14 @@ import type {
  *  They are the whole reason to convene a panel — a number says two people differed, a
  *  comment says why — so opening a course is where the report stops summarising.
  */
-export function CourseList({ report }: { report: CampaignReport }) {
+export function CourseList({
+  report,
+  expanded = false,
+}: {
+  report: CampaignReport;
+  /** Every course open from the start — for a copy of the report nobody can click. */
+  expanded?: boolean;
+}) {
   const rows = rankContents(report);
 
   return (
@@ -34,7 +41,12 @@ export function CourseList({ report }: { report: CampaignReport }) {
       </div>
       <ul className="divide-y">
         {rows.map((content) => (
-          <CourseEntry key={content.content_id} content={content} items={report.items} />
+          <CourseEntry
+            key={content.content_id}
+            content={content}
+            items={report.items}
+            expanded={expanded}
+          />
         ))}
       </ul>
     </section>
@@ -44,11 +56,13 @@ export function CourseList({ report }: { report: CampaignReport }) {
 function CourseEntry({
   content,
   items,
+  expanded,
 }: {
   content: CampaignReportContent;
   items: CampaignReportItem[];
+  expanded: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(expanded);
   // Every answer this round received is counted: an assessor answers a course at most
   // once per campaign, so there is no superseded one to filter out (ADR-0065 §7).
   const counted = content.evaluations;

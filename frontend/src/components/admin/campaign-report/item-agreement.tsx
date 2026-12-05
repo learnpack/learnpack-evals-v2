@@ -16,7 +16,14 @@ import type { CampaignReport } from "@/lib/api/types";
  *
  *  Worst first, because the reader's next act is rewriting an item, not admiring one.
  */
-export function ItemAgreement({ report }: { report: CampaignReport }) {
+export function ItemAgreement({
+  report,
+  expanded = false,
+}: {
+  report: CampaignReport;
+  /** Every item open from the start — for a copy of the report nobody can click. */
+  expanded?: boolean;
+}) {
   const rows = rankItems(report);
 
   return (
@@ -31,15 +38,28 @@ export function ItemAgreement({ report }: { report: CampaignReport }) {
       </div>
       <ul className="divide-y">
         {rows.map((row) => (
-          <ItemEntry key={row.quality_id} row={row} scope={report.quorum.contents_in_scope} />
+          <ItemEntry
+            key={row.quality_id}
+            row={row}
+            scope={report.quorum.contents_in_scope}
+            expanded={expanded}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-function ItemEntry({ row, scope }: { row: RankedItem; scope: number }) {
-  const [open, setOpen] = useState(false);
+function ItemEntry({
+  row,
+  scope,
+  expanded,
+}: {
+  row: RankedItem;
+  scope: number;
+  expanded: boolean;
+}) {
+  const [open, setOpen] = useState(expanded);
   const { agreement } = row.summary;
   const unpaired = agreement.pair_count === 0;
 
