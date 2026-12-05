@@ -8,6 +8,7 @@ import { ChevronDown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/states";
+import { ABSTAIN_LABEL, AGREEMENT_LABELS } from "@/lib/scale";
 import { cn } from "@/lib/utils";
 import type { RubricItem } from "@/lib/api/types";
 
@@ -46,15 +47,6 @@ type Props = {
 
 /** The sentinel for the off-scale answer. A string, so it can never collide with a point. */
 const ABSTAIN = "abstain" as const;
-
-/** Uniform across every item — that uniformity is what makes it a Likert scale. */
-const AGREEMENT_LABELS = [
-  "Strongly disagree",
-  "Disagree",
-  "Neither",
-  "Agree",
-  "Strongly agree",
-] as const;
 
 /**
  * What a folded item says the rater chose. In likert it is the words and never the number:
@@ -333,7 +325,7 @@ export function ScoreForm({
                           : "border-input text-muted-foreground hover:bg-accent",
                       )}
                     >
-                      I couldn&apos;t see enough of this course to judge this
+                      {ABSTAIN_LABEL}
                     </button>
   
                     {fieldError ? (

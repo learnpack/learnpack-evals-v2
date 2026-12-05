@@ -612,6 +612,11 @@ export interface CampaignReportItem {
   dimension: string;
   /** The statement the assessor agreed or disagreed with. An id is not a question. */
   prompt: string;
+  /** How the expert was told to read the statement. */
+  guidance: string;
+  /** What the two ends of the scale meant, in the words the expert saw. */
+  anchor_low: string;
+  anchor_high: string;
   /** What the course must declare for this item to be put to anybody (ADR-0053). */
   required_data: string[];
   summary: ItemSummary;

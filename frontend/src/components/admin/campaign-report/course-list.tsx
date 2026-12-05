@@ -99,10 +99,8 @@ function CourseEntry({
 }
 
 /** One row per item, one column per expert — the layout the comparison is actually about.
- *
- *  Superseded evaluations get a column too, marked: what somebody first answered and then
- *  corrected is part of the record, and hiding it would make a correction indistinguishable
- *  from a first answer.
+ *  One column per expert is exact: within a campaign an expert answers a course once, and
+ *  there is no correction to show (ADR-0065 §7).
  */
 function SideBySide({
   items,

@@ -2,19 +2,17 @@
 
 import { use, useMemo } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { Caveats } from "@/components/admin/campaign-report/caveats";
 import { CollectionBand } from "@/components/admin/campaign-report/collection-band";
 import { CourseList } from "@/components/admin/campaign-report/course-list";
+import { DataExport } from "@/components/admin/campaign-report/data-export";
 import { DimensionProfile } from "@/components/admin/campaign-report/dimension-profile";
 import { ItemAgreement } from "@/components/admin/campaign-report/item-agreement";
-import { ANSWER_COLUMNS, answerRows } from "@/components/admin/campaign-report/ranking";
 import { Verdict } from "@/components/admin/campaign-report/verdict";
 import { useCampaignReport, useDatasets, useGoldenStatus } from "@/lib/api/hooks";
-import { csvFilename, downloadCsv, toCsv } from "@/lib/csv";
 
 /** One campaign's result (ADR-0060).
  *
@@ -110,28 +108,7 @@ export default function CampaignReportPage({
         <CourseList report={data} />
         <Caveats report={data} />
 
-        <div className="rounded-lg border bg-card px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">Every answer, as a table</p>
-              <p className="text-xs text-muted-foreground">
-                One row per course, expert and item — corrections included and flagged. For the
-                analyses this screen does not anticipate.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() =>
-                downloadCsv(
-                  csvFilename("campaign", data.name),
-                  toCsv(ANSWER_COLUMNS, answerRows(data)),
-                )
-              }
-            >
-              <Download className="h-4 w-4" /> Download CSV
-            </Button>
-          </div>
-        </div>
+        <DataExport report={data} />
       </div>
     </div>
   );
