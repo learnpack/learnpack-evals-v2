@@ -71,6 +71,12 @@ class ItemReportDTO:
     # The statement the assessor agreed or disagreed with. Carried because an id is not a
     # question, and every screen reading this report has to show what was asked.
     prompt: str
+    # The rest of what the expert saw beside the statement: how to read it, and what the two
+    # ends of the scale mean. Carried so a reader outside the console can tell what a number
+    # was an answer to — a 2 means nothing without the words the scale put on it.
+    guidance: str
+    anchor_low: str
+    anchor_high: str
     # What the course must declare for the item to be put to anybody (ADR-0053) — the reason
     # a `withheld_contents` count is not a defect.
     required_data: list[str]
@@ -153,6 +159,9 @@ def build_campaign_report(
             order=item.order,
             dimension=item.dimension,
             prompt=item.prompt,
+            guidance=item.guidance,
+            anchor_low=item.anchor_low,
+            anchor_high=item.anchor_high,
             required_data=list(item.required_data),
             summary=campaign_report.summarise_item(
                 [
