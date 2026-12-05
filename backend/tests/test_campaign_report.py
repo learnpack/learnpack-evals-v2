@@ -169,6 +169,18 @@ def test_every_item_of_the_pinned_instrument_is_listed(admin, campaign):
     assert untouched["summary"]["agreement"]["exact_pct"] is None
 
 
+def test_an_item_carries_the_words_its_scale_was_read_with(admin, campaign):
+    """A score leaves the console as a number, and a number is only an answer next to the
+    words the expert saw: the guidance and what each end of the scale meant."""
+    report = report_of(admin, campaign)
+
+    for entry in report["items"]:
+        assert entry["guidance"], entry["quality_id"]
+        assert entry["anchor_low"], entry["quality_id"]
+        assert entry["anchor_high"], entry["quality_id"]
+        assert entry["anchor_low"] != entry["anchor_high"], entry["quality_id"]
+
+
 def test_the_items_keep_the_order_the_instrument_gives_them(admin, campaign):
     report = report_of(admin, campaign)
     orders = [i["order"] for i in report["items"]]

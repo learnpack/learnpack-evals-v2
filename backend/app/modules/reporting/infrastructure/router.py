@@ -143,6 +143,9 @@ class ItemReportResponse(BaseModel):
     order: int
     dimension: str
     prompt: str
+    guidance: str
+    anchor_low: str
+    anchor_high: str
     required_data: list[str]
     summary: ItemSummaryResponse
 
@@ -254,6 +257,9 @@ def campaign_report_endpoint(
                 order=item.order,
                 dimension=item.dimension,
                 prompt=item.prompt,
+                guidance=item.guidance,
+                anchor_low=item.anchor_low,
+                anchor_high=item.anchor_high,
                 required_data=item.required_data,
                 summary=ItemSummaryResponse(
                     distribution=item.summary.distribution,
