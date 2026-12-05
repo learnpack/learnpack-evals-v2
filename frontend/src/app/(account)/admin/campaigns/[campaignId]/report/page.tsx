@@ -61,7 +61,12 @@ export default function CampaignReportPage({
               {data.status}
             </Badge>
           </h1>
-          <HtmlExport report={data} golden={golden.data} scope={scopeText} />
+          <HtmlExport
+            report={data}
+            golden={golden.data}
+            scope={scopeText}
+            ready={!golden.isLoading && !datasets.isLoading}
+          />
         </div>
         {data.description ? (
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{data.description}</p>

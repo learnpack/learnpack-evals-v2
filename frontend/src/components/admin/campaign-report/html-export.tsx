@@ -23,14 +23,23 @@ export function HtmlExport({
   report,
   golden,
   scope,
+  ready,
 }: {
   report: CampaignReport;
   golden: GoldenStatus | undefined;
   /** Where the courses came from, in words — the page shows it as a link. */
   scope: string;
+  /** Whether everything the copy shows has loaded. A file is a snapshot: saved early, it
+   *  would keep a half-loaded report forever, where the page would have filled itself in. */
+  ready: boolean;
 }) {
   return (
-    <Button variant="outline" size="sm" onClick={() => void save(report, golden, scope)}>
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={!ready}
+      onClick={() => void save(report, golden, scope)}
+    >
       <FileCode className="h-4 w-4" /> Export HTML
     </Button>
   );
