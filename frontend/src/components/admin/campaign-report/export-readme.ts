@@ -43,6 +43,8 @@ appears as a code (\`A01\`, \`A02\`…), the same code in every file.
 
 - \`prompt\`: the statement, exactly as the expert read it.
 - \`guidance\`: the reading instructions the expert could open beside it.
+- \`anchor_low\`, \`anchor_high\`: the statement's own words for the two
+  ends of the scale. \`scale.csv\` has the words for every point.
 - \`required_data\`: what a course must contain for the statement to be
   shown. Empty means it was always shown.
 

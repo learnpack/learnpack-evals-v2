@@ -15,8 +15,9 @@ import { EXPORT_README } from "@/components/admin/campaign-report/export-readme"
  *  account ids.
  *
  *  The order is the id's, not the order of first submission or of the list on screen,
- *  because it is the one order that does not change between two downloads of the same
- *  campaign — and the one that says nothing about when somebody took part. We can walk a
+ *  because it is the one order that says nothing about when somebody took part, and the one
+ *  that does not change between two downloads while the same experts have answered. An
+ *  expert who answers later, in a campaign still open, can shift the codes after them. We can walk a
  *  code back to a person by sorting the same ids; whoever holds only the files cannot.
  */
 export function assessorCodes(report: CampaignReport): Map<string, string> {
@@ -85,7 +86,10 @@ export function answerRows(report: CampaignReport): (string | number)[][] {
           score.quality_id,
           item?.dimension ?? "",
           item?.prompt ?? "",
-          score.score ?? "",
+          // A derived row can carry a number — a 1 when the course could have declared what
+          // the item is about and did not — but nobody judged it, and a reader averaging this
+          // column would count it as an expert's answer. The state says what happened.
+          score.derived ? "" : (score.score ?? ""),
           // The three empties, spelled out rather than left as a blank cell.
           score.derived ? "not asked" : score.score === null ? "abstained" : "answered",
           oneLine(score.comment),
@@ -115,10 +119,14 @@ export function courseRows(report: CampaignReport): (string | number)[][] {
     report.name,
     content.external_id,
     content.title ?? "",
-    new Set(content.evaluations.map((e) => e.assessor_id)).size,
-    content.required,
-    content.completed ? "yes" : "no",
+    ...quorum(content),
   ]);
+}
+
+/** Counted from the same answers as the answers file, so the two files cannot disagree. */
+function quorum(content: CampaignReport["contents"][number]): (string | number)[] {
+  const assessors = new Set(content.evaluations.map((e) => e.assessor_id)).size;
+  return [assessors, content.required, assessors >= content.required ? "yes" : "no"];
 }
 
 export const ITEM_COLUMNS = [
@@ -127,10 +135,14 @@ export const ITEM_COLUMNS = [
   "dimension",
   "prompt",
   "guidance",
+  "anchor_low",
+  "anchor_high",
   "required_data",
 ] as const;
 
-/** What each statement said and how the expert was told to read it, in the form's order. */
+/** What each statement said and how the expert was told to read it, in the form's order.
+ *  The anchors are each item's own words for the ends of its scale: on a numeric form they
+ *  differ by item, and this is the one file that can hold them. */
 export function itemRows(report: CampaignReport): (string | number)[][] {
   return [...report.items]
     .sort((a, b) => a.order - b.order)
@@ -140,6 +152,8 @@ export function itemRows(report: CampaignReport): (string | number)[][] {
       item.dimension,
       item.prompt,
       oneLine(item.guidance),
+      item.anchor_low,
+      item.anchor_high,
       item.required_data.join("; "),
     ]);
 }
@@ -187,7 +201,8 @@ export const EXPORT_PARTS: { part: ExportPart; label: string; description: strin
   { part: "readme", label: "README", description: "what each file holds, for whoever receives them" },
 ];
 
-/** The chosen files, in the order above. Pseudonymized here, and nowhere else. */
+/** The chosen files, in the order above — pseudonymized here, where they are built, so no
+ *  caller can hand a file the report as it was fetched. */
 export function exportFiles(
   report: CampaignReport,
   parts: ReadonlySet<ExportPart>,
