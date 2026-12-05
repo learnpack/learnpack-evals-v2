@@ -1,9 +1,8 @@
 /** Handing a table to the person who has to analyse it elsewhere.
  *
- *  The console has no other download, and this one exists for a narrow reason: a campaign's
- *  raw answers are the input of analyses the report cannot anticipate — a correlation, a
- *  severity model, a chart somebody wants in a paper. Without it, every such question becomes
- *  a feature request against this screen.
+ *  A campaign's raw answers are the input of analyses the report cannot anticipate — a
+ *  correlation, a severity model, a chart somebody wants in a paper. Without a download, every
+ *  such question becomes a feature request against the report.
  *
  *  RFC 4180 quoting, which is the whole of the format: quote every field, double the quotes
  *  inside it. A CRLF line ending because Excel still wants one, and a UTF-8 BOM because

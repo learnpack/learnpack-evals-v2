@@ -36,7 +36,7 @@ export function DataExport({ report }: { report: CampaignReport }) {
       <p className="text-xs text-muted-foreground">
         For the analyses this screen does not anticipate. Experts appear as codes (A01,
         A02…), never by name or email — but comments are their own words: read them before
-        the files leave.
+        the files leave. Your browser may ask once to allow several downloads.
       </p>
       <fieldset className="mt-3 space-y-1.5">
         <legend className="sr-only">Files to download</legend>

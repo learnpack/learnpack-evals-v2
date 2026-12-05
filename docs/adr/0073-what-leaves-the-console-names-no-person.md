@@ -2,8 +2,8 @@
 
 **Status:** accepted · **Date:** 2026-12 · **DDD context:** Reporting (supporting)
 
-**Amends ADR-0060**: the campaign report's raw download becomes a set of files meant to be read
-without the console, and it identifies experts by a code instead of their name.
+**Builds on ADR-0060**: the campaign report it defines gets a way out of the console — files
+meant to be read without it, which identify experts by a code instead of their name.
 
 ## Context
 
@@ -25,16 +25,18 @@ meant.
 `A02`…, and carries what a reader needs to interpret it without the console.**
 
 1. **The code is assigned by sorting the experts' account ids.** It is the same in every file of
-   one download and across downloads of the same campaign, and it reveals nothing about when or
-   in what order anybody took part. We can walk a code back to a person by sorting the same ids.
+   one download, and across downloads while the same experts have answered — always, once the
+   campaign is closed. It reveals nothing about when or in what order anybody took part. We can walk a code back to a person by sorting the same ids.
    Whoever holds only the files cannot.
 2. **The account id goes too, not only the name.** It is a key into this system, so the code
    replaces both.
-3. **There is one way out.** Pseudonymizing happens inside the function that builds the files
-   (`exportFiles`), so no caller can produce a file without it.
-4. **Comments travel as the experts wrote them.** Free text cannot be cleaned mechanically: an
-   expert may sign a note or name a colleague. The download says so, and reading the comments
-   before the files leave is the admin's job.
+3. **Pseudonymizing happens where a file is built, not where it is asked for.** The code that
+   builds a file receives the report as fetched and pseudonymizes it itself (`exportFiles` for
+   the data files), so no caller can produce a file without it.
+4. **Comments travel with the experts' own words,** on one line each. Free text cannot be cleaned
+   mechanically: an expert may sign a note or name a colleague. The download says so, and
+   reading the comments before the files leave is the admin's job. The same holds for the
+   campaign's description, which somebody on our side typed.
 5. **The download is a set of files, chosen with checkboxes, all checked by default:**
    - answers, one row per course, expert and item, with the statement beside its id;
    - courses, every course in scope, including the ones nobody rated;
@@ -42,8 +44,8 @@ meant.
    - scale, every point with the words the form put on it, plus the "could not judge" option;
    - a README that describes all of them. It is the same text whatever is chosen.
 6. **The campaign report's items carry `guidance`, `anchor_low` and `anchor_high`.** The
-   instrument already stored them. A numeric scale names its ends with them, and a Likert scale
-   names every point with the form's labels. Those labels now live in one module that both the
+   instrument already stored them, and the items file carries them. A numeric scale names its
+   ends with them, and a Likert scale names every point with the form's labels. Those labels now live in one module that both the
    form and the export read, so the file cannot describe a scale the form did not show.
 
 ## Consequences
@@ -65,8 +67,8 @@ meant.
   give.
 - **Numbering by first submission.** It is just as readable, but it leaks the order in which
   people took part, and that order is a quasi-identifier for whoever ran the recruiting.
-- **A server-side export endpoint.** The report already reaches the browser whole, so a second
-  path would be a second place to forget the rule.
+- **A server-side export endpoint.** The report already reaches the browser whole, so the rule
+  would live in two places, on two sides of the API.
 
 ## References
 

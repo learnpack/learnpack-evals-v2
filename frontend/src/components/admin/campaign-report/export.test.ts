@@ -38,7 +38,9 @@ function evaluation(assessor_id: string, name: string, score: number | null): In
     submitted_at: "2026-11-30T10:00:00+00:00",
     scores: [
       { quality_id: "objectives-observable", score, comment: `Signed, ${name}`, derived: false },
-      { quality_id: "objectives-aligned", score: null, comment: null, derived: true },
+      // A derived row may carry a number nobody judged (ADR-0053): the 1 of a course that
+      // could have declared the datum and did not.
+      { quality_id: "objectives-aligned", score: 1, comment: null, derived: true },
     ],
   };
 }
@@ -139,10 +141,16 @@ describe("the campaign's files, for somebody outside the console", () => {
     expect(answers.some((row) => row.includes('"","not asked"'))).toBe(true);
   });
 
+  it("never put a number nobody judged in the score column", () => {
+    const notAsked = file("answers").filter((row) => row.includes('"not asked"'));
+    expect(notAsked.length).toBeGreaterThan(0);
+    for (const row of notAsked) expect(row).toContain('"","not asked"');
+  });
+
   it("describe each item in the form's order, guidance on one line", () => {
     expect(file("items").slice(1)).toEqual([
-      '"objectives-observable","1","objectives-quality","Statement 1.","Agree if it does. Disagree if it does not.",""',
-      '"objectives-aligned","2","objectives-quality","Statement 2.","Agree if it does. Disagree if it does not.","learning_objectives"',
+      '"objectives-observable","1","objectives-quality","Statement 1.","Agree if it does. Disagree if it does not.","Strongly disagree","Strongly agree",""',
+      '"objectives-aligned","2","objectives-quality","Statement 2.","Agree if it does. Disagree if it does not.","Strongly disagree","Strongly agree","learning_objectives"',
     ]);
   });
 
