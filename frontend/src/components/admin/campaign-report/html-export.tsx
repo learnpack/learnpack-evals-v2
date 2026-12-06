@@ -15,9 +15,10 @@ import type { CampaignReport, GoldenStatus } from "@/lib/api/types";
 /** The report as one HTML file, for somebody who will read it without the console.
  *
  *  It is the page's own components, drawn again off-screen rather than copied from the
- *  screen: a copy of the screen would carry the experts' names and leave every folded
- *  section empty. Here the report is pseudonymized first, as every file that leaves is
- *  (ADR-0073), and every section is drawn open.
+ *  screen: a copy of the screen would carry the experts' names, and whatever the admin had
+ *  folded would arrive folded. Here the report is pseudonymized first, as every file that
+ *  leaves is (ADR-0073), and every section is drawn open. The rows still fold in the file:
+ *  they are `<details>` (`fold.tsx`), which the browser opens and closes without a script.
  */
 export function HtmlExport({
   report,

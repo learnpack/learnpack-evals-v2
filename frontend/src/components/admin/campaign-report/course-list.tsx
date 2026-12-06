@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Fold } from "@/components/admin/campaign-report/fold";
 import { rankContents } from "@/components/admin/campaign-report/ranking";
 import { courseLabel } from "@/lib/courses";
-import { cn } from "@/lib/utils";
 import type {
   CampaignReport,
   CampaignReportContent,
@@ -25,7 +23,7 @@ export function CourseList({
   expanded = false,
 }: {
   report: CampaignReport;
-  /** Every course open from the start — for a copy of the report nobody can click. */
+  /** Every course open from the start — for the exported file, so nothing is hidden on arrival. */
   expanded?: boolean;
 }) {
   const rows = rankContents(report);
@@ -62,53 +60,42 @@ function CourseEntry({
   items: CampaignReportItem[];
   expanded: boolean;
 }) {
-  const [open, setOpen] = useState(expanded);
   // Every answer this round received is counted: an assessor answers a course at most
   // once per campaign, so there is no superseded one to filter out (ADR-0065 §7).
   const counted = content.evaluations;
 
   return (
-    <li className="text-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full items-start gap-2 px-4 py-3 text-left hover:bg-accent/40"
-      >
-        <ChevronDown
-          className={cn(
-            "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
-            !open && "-rotate-90",
-          )}
-        />
-        <span className="min-w-0 flex-1 space-y-1">
-          <span className="block font-medium">{courseLabel(content, content.content_id)}</span>
-          <span className="block text-xs text-muted-foreground">
-            {content.external_id} · {content.submitted_count}/{content.required} submitted
-            {content.disagreement.max_abs_diff !== null
-              ? ` · ${content.disagreement.contested_items} items contested, widest gap ${content.disagreement.max_abs_diff}`
-              : " · nothing to compare yet"}
+    <Fold
+      expanded={expanded}
+      summary={
+        <>
+          <span className="min-w-0 flex-1 space-y-1">
+            <span className="block font-medium">{courseLabel(content, content.content_id)}</span>
+            <span className="block text-xs text-muted-foreground">
+              {content.external_id} · {content.submitted_count}/{content.required} submitted
+              {content.disagreement.max_abs_diff !== null
+                ? ` · ${content.disagreement.contested_items} items contested, widest gap ${content.disagreement.max_abs_diff}`
+                : " · nothing to compare yet"}
+            </span>
           </span>
-        </span>
-        <span className="hidden shrink-0 items-center gap-1 sm:flex">
-          {content.completed ? (
-            <Badge variant="success">complete</Badge>
-          ) : (
-            <Badge variant="outline">in progress</Badge>
-          )}
-        </span>
-      </button>
-
-      {open ? (
-        <div className="border-t bg-muted/20 px-4 py-3">
-          {counted.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nobody has submitted this one yet.</p>
-          ) : (
-            <SideBySide items={items} evaluations={content.evaluations} />
-          )}
-        </div>
-      ) : null}
-    </li>
+          <span className="hidden shrink-0 items-center gap-1 sm:flex">
+            {content.completed ? (
+              <Badge variant="success">complete</Badge>
+            ) : (
+              <Badge variant="outline">in progress</Badge>
+            )}
+          </span>
+        </>
+      }
+    >
+      <div className="border-t bg-muted/20 px-4 py-3">
+        {counted.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nobody has submitted this one yet.</p>
+        ) : (
+          <SideBySide items={items} evaluations={content.evaluations} />
+        )}
+      </div>
+    </Fold>
   );
 }
 
