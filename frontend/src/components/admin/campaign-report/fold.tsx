@@ -12,7 +12,7 @@ export function Fold({
   summary,
   children,
 }: {
-  /** Open from the start — what the exported file uses, so nothing is hidden on arrival. */
+  /** Open from the start. */
   expanded: boolean;
   summary: ReactNode;
   children: ReactNode;

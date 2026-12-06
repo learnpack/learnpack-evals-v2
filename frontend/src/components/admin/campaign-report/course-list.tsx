@@ -23,7 +23,7 @@ export function CourseList({
   expanded = false,
 }: {
   report: CampaignReport;
-  /** Every course open from the start — for the exported file, so nothing is hidden on arrival. */
+  /** Every course open from the start. */
   expanded?: boolean;
 }) {
   const rows = rankContents(report);
