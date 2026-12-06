@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
+  // The JSX runtime Next uses, so a component can be rendered to markup without importing React.
+  esbuild: { jsx: "automatic" },
   test: {
     include: ["src/**/*.test.ts"],
     environment: "node",

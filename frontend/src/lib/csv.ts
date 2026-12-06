@@ -26,6 +26,7 @@ export interface ExportFile {
 const MIME: Record<string, string> = {
   csv: "text/csv;charset=utf-8",
   md: "text/markdown;charset=utf-8",
+  html: "text/html;charset=utf-8",
 };
 
 /** Save text as a file in the reader's browser. Nothing leaves the page.
