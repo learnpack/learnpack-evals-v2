@@ -17,8 +17,10 @@ import type { CampaignReport, GoldenStatus } from "@/lib/api/types";
  *  It is the page's own components, drawn again off-screen rather than copied from the
  *  screen: a copy of the screen would carry the experts' names, and whatever the admin had
  *  folded would arrive folded. Here the report is pseudonymized first, as every file that
- *  leaves is (ADR-0073), and every section is drawn open. The rows still fold in the file:
- *  they are `<details>` (`fold.tsx`), which the browser opens and closes without a script.
+ *  leaves is (ADR-0073), and every course and item arrives closed, as the page first shows
+ *  them: the list is the overview, and the reader opens what they need. They open in the file
+ *  because they are `<details>` (`fold.tsx`), which the browser handles without a script.
+ *  Closed rows do not print, so whoever prints the file opens first what they want on paper.
  */
 export function HtmlExport({
   report,
@@ -67,7 +69,7 @@ async function save(report: CampaignReport, golden: GoldenStatus | undefined, sc
           A02…); their comments are quoted as they wrote them.
         </p>
       </header>
-      <ReportBody report={safe} golden={golden} expanded />
+      <ReportBody report={safe} golden={golden} />
     </>,
   );
   await downloadFiles([

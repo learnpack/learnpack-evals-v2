@@ -19,7 +19,7 @@ export function ItemAgreement({
   expanded = false,
 }: {
   report: CampaignReport;
-  /** Every item open from the start — for the exported file, so nothing is hidden on arrival. */
+  /** Every item open from the start. */
   expanded?: boolean;
 }) {
   const rows = rankItems(report);
