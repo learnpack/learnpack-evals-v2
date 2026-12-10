@@ -61,7 +61,7 @@ same outcomes and never enters that report.
 | Assessors registered | `structural:1` · `drafts-structural:1` · `drafts-hybrid:13` |
 | Extractions accepted | `LearnpackV1` · `LearnpackV2` |
 
-**ADRs 0001–0074 are the decision record** and `docs/README.md` rolls them. The default is that
+**ADRs 0001–0075 are the decision record** and `docs/README.md` rolls them. The default is that
 a decision is realized in the code, so what this file carries is the **exceptions**, below.
 
 ## Not built on purpose

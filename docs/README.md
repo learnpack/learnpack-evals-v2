@@ -91,7 +91,8 @@ is still here · `0068` a course nobody can open is not assigned · `0069` the c
 the GLOSSARY: one word per concept · `0070` measuring opens as a guided flow, on a local
 setup · `0071` an access code is a credential we issue · `0072` a code holder's browser
 never loads Clerk · `0073` what leaves the console names no person · `0074` what a study measured
-leaves as files, and only once it is signed off.
+leaves as files, and only once it is signed off · `0075` a report's tables also leave as one
+workbook.
 
 **Snapshots (`design/`, frozen)**
 Steps 01–08 of the modelling process (slice 1, historical) · the 09–13 series (generator QA:
