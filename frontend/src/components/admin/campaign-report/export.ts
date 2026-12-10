@@ -1,5 +1,5 @@
 import type { CampaignReport } from "@/lib/api/types";
-import { exportFilename, toCsv, type ExportFile } from "@/lib/csv";
+import { exportFilename, oneLine, toCsv, type ExportFile } from "@/lib/csv";
 import { ABSTAIN_LABEL, AGREEMENT_LABELS } from "@/lib/scale";
 import { EXPORT_README } from "@/components/admin/campaign-report/export-readme";
 
@@ -42,11 +42,6 @@ export function pseudonymize(report: CampaignReport): CampaignReport {
       }),
     })),
   };
-}
-
-/** Free text on one line: a cell is easier to read, filter and paste than a paragraph. */
-function oneLine(text: string | null): string {
-  return (text ?? "").replace(/\s+/g, " ").trim();
 }
 
 // --------------------------------------------------------------------------- the four tables
