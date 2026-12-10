@@ -163,7 +163,10 @@ src/
                                    # claim-status), the quote/copy/distribution
                                    # primitives, and the two report renderers —
                                    # study-report/ (a study's) and campaign-report/ (a
-                                   # campaign's, ADR-0060)
+                                   # campaign's, ADR-0060), each with its files for
+                                   # readers outside the console (export.ts +
+                                   # export-readme.ts; ADR-0073, ADR-0074) behind the
+                                   # one checkbox panel, file-export.tsx
   lib/
     auth/                          # identity seam: mode.ts + clerk.tsx / local.tsx
     api/                           # client.ts (fetch+headers), types.ts, hooks.ts (TanStack)
@@ -174,7 +177,8 @@ src/
                                    # (ADR-0059)
     datasets.ts                    # set math over a dataset's version line (ADR-0058)
     csv.ts                         # files the reader saves: CSV quoting, BOM, filenames,
-                                   # several downloads from one click
+                                   # free text on one line, several downloads from one
+                                   # click
     scale.ts                       # the words an expert answers with — shared by the form
                                    # and the campaign export, so they cannot drift
     versions.ts                    # courses grouped by the version that made them, and

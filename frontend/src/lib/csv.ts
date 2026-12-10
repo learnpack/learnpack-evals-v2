@@ -18,6 +18,11 @@ export function toCsv(columns: readonly string[], rows: (string | number)[][]): 
   return [columns, ...rows].map((row) => row.map(field).join(",")).join("\r\n");
 }
 
+/** Free text on one line: a cell is easier to read, filter and paste than a paragraph. */
+export function oneLine(text: string | null | undefined): string {
+  return (text ?? "").replace(/\s+/g, " ").trim();
+}
+
 export interface ExportFile {
   filename: string;
   content: string;
