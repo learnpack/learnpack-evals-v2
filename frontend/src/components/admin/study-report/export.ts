@@ -1,10 +1,14 @@
 import type {
   AssessorRef,
+  ClaimStatus,
   ContentResponse,
   CriterionOutcomes,
+  InstrumentClaim,
   InstrumentResponse,
   QualityReferenceResponse,
   StudyReport,
+  StudyReportClaim,
+  StudyReportContent,
 } from "@/lib/api/types";
 import {
   oneLine,
@@ -145,34 +149,55 @@ const BASIS_KEYS = [
   "executionError",
 ] as const;
 
-/** One row per course and per claim of the pinned instrument — the whole grid.
+/** Where a course stands on a claim: one of the three verdicts, or why there is none. */
+export type ClaimCellStatus = ClaimStatus | "not_applicable" | "not_evaluated";
+
+export interface ClaimCell {
+  content: StudyReportContent;
+  claim: InstrumentClaim;
+  status: ClaimCellStatus;
+  /** The verdict as the judgment recorded it, when there is one. */
+  verdict: StudyReportClaim | null;
+}
+
+/** Every course × every claim of the pinned instrument — the whole grid, course by course in
+ *  the dataset's order and claim by claim in the instrument's.
  *
  *  A judgment lists only the claims it reached: one whose criteria were all
  *  `not_applicable` sits in its coverage instead, and a course nobody judged has none. Both
- *  get a row with the reason as the status, because an empty cell says nothing about why. */
-export function claimRows({ report, instrument }: StudyExportInput): (string | number)[][] {
-  const rows: (string | number)[][] = [];
+ *  get a cell with the reason as the status, because an empty cell says nothing about why.
+ *  The files and the reports read this one grid, so they cannot disagree about a cell. */
+export function claimGrid({
+  report,
+  instrument,
+}: Pick<StudyExportInput, "report" | "instrument">): ClaimCell[] {
+  const cells: ClaimCell[] = [];
   for (const content of report.contents) {
     const judged = new Map((content.claims ?? []).map((claim) => [claim.claimId, claim]));
     const excluded = new Set(excludedClaims(content.coverage));
     for (const claim of instrument.claims) {
-      const head = [content.externalId, claim.claim_id, claim.quality_ids.join("; ")];
-      const found = content.judgmentId ? judged.get(claim.claim_id) : undefined;
-      if (found) {
-        rows.push([
-          ...head,
-          found.status,
-          found.insufficiencyCause ?? "",
-          ...BASIS_KEYS.map((key) => found.evidenceBasis[key] ?? 0),
-        ]);
-      } else {
-        const status =
-          content.judgmentId && excluded.has(claim.claim_id) ? "not_applicable" : "not_evaluated";
-        rows.push([...head, status, "", ...BASIS_KEYS.map(() => "")]);
-      }
+      const verdict = content.judgmentId ? (judged.get(claim.claim_id) ?? null) : null;
+      const status: ClaimCellStatus = verdict
+        ? verdict.status
+        : content.judgmentId && excluded.has(claim.claim_id)
+          ? "not_applicable"
+          : "not_evaluated";
+      cells.push({ content, claim, status, verdict });
     }
   }
-  return rows;
+  return cells;
+}
+
+/** The grid as rows, with each verdict's evidence counts; empty counts where there is none. */
+export function claimRows(input: StudyExportInput): (string | number)[][] {
+  return claimGrid(input).map(({ content, claim, status, verdict }) => [
+    content.externalId,
+    claim.claim_id,
+    claim.quality_ids.join("; "),
+    status,
+    verdict?.insufficiencyCause ?? "",
+    ...BASIS_KEYS.map((key) => (verdict ? (verdict.evidenceBasis[key] ?? 0) : "")),
+  ]);
 }
 
 // --------------------------------------------------------------------------- criteria

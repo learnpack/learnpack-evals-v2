@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { htmlDocument } from "@/components/admin/campaign-report/report-html";
+import { htmlDocument } from "@/components/admin/report-html";
 
 describe("a report saved as one HTML file", () => {
   const html = htmlDocument({

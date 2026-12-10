@@ -3,6 +3,7 @@
 import { CopyButton } from "@/components/ui/copy-button";
 import { DistributionBar } from "@/components/admin/distribution-bar";
 import { ValidityBadge } from "@/components/admin/validity-badge";
+import { groupByDimension, vocabularyNames } from "@/components/admin/study-report/claim-groups";
 import type {
   ClaimValidity,
   InstrumentResponse,
@@ -13,14 +14,8 @@ import type {
 
 /**
  * What the study found, claim by claim, grouped the way a reader thinks about a course:
- * dimension, then quality, then the claims about it.
- *
- * Two sources and one rule each:
- *
- * - **Where a quality belongs** is the map the instrument version froze at publish
- *   (ADR-0023 §8), never the live vocabulary, so a later edit of the vocabulary cannot move
- *   a published study's claims between dimensions.
- * - **What to call it** is the live vocabulary, which is only names.
+ * dimension, then quality, then the claims about it (`claim-groups.ts` says where each
+ * grouping comes from).
  *
  * And one thing it never does: add anything up. Each claim keeps its own distribution and
  * its own coverage, and a dimension says how many claims it holds, not how well it did
@@ -34,45 +29,22 @@ type Row = {
   readings: { label: string; claim: StudyReportGeneratorClaim | null }[];
 };
 
-type Group = {
-  dimensionId: string | null;
-  qualities: { qualityId: string | null; rows: Row[] }[];
-};
-
 function generatorLabel(generator: ReportBody["generatorLevel"][number]): string {
   return generator.name
     ? `${generator.name}${generator.version ? ` ${generator.version}` : ""}`
     : generator.generatorVersionId;
 }
 
-function groupClaims(body: ReportBody, instrument: InstrumentResponse): Group[] {
-  const groups: Group[] = [];
-  for (const claim of instrument.claims) {
-    // One quality per claim (ADR-0026), so the first is the only one.
-    const qualityId = claim.quality_ids[0] ?? null;
-    const dimensionId = qualityId ? (instrument.quality_dimensions[qualityId] ?? null) : null;
-    const row: Row = {
-      claimId: claim.claim_id,
-      statement: claim.statement,
-      qualityId,
-      readings: body.generatorLevel.map((generator) => ({
-        label: generatorLabel(generator),
-        claim: generator.perClaim.find((c) => c.claimId === claim.claim_id) ?? null,
-      })),
-    };
-    let group = groups.find((g) => g.dimensionId === dimensionId);
-    if (!group) {
-      group = { dimensionId, qualities: [] };
-      groups.push(group);
-    }
-    let quality = group.qualities.find((q) => q.qualityId === qualityId);
-    if (!quality) {
-      quality = { qualityId, rows: [] };
-      group.qualities.push(quality);
-    }
-    quality.rows.push(row);
-  }
-  return groups;
+function groupClaims(body: ReportBody, instrument: InstrumentResponse) {
+  return groupByDimension(instrument, (claim, qualityId): Row => ({
+    claimId: claim.claim_id,
+    statement: claim.statement,
+    qualityId,
+    readings: body.generatorLevel.map((generator) => ({
+      label: generatorLabel(generator),
+      claim: generator.perClaim.find((c) => c.claimId === claim.claim_id) ?? null,
+    })),
+  }));
 }
 
 export function ClaimsByDimension({
@@ -107,12 +79,7 @@ export function ClaimsByDimension({
     );
   }
 
-  const qualityName = new Map((vocabulary ?? []).map((q) => [q.quality_id, q.quality_name]));
-  const dimensionName = new Map(
-    (vocabulary ?? [])
-      .filter((q) => q.dimension_id)
-      .map((q) => [q.dimension_id as string, q.dimension_name ?? q.dimension_id]),
-  );
+  const { quality: qualityName, dimension: dimensionName } = vocabularyNames(vocabulary);
   const groups = groupClaims(body, instrument);
   const several = body.generatorLevel.length > 1;
 

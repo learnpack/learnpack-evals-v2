@@ -1,14 +1,12 @@
 "use client";
 
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
-import type { ReactNode } from "react";
 import { FileCode } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { pseudonymize } from "@/components/admin/campaign-report/export";
 import { ReportBody } from "@/components/admin/campaign-report/report-body";
-import { htmlDocument } from "@/components/admin/campaign-report/report-html";
+import { htmlDocument } from "@/components/admin/report-html";
+import { pageCss, renderOffscreen } from "@/components/admin/render-offscreen";
 import { downloadFiles, exportFilename } from "@/lib/csv";
 import type { CampaignReport, GoldenStatus } from "@/lib/api/types";
 
@@ -78,29 +76,4 @@ async function save(report: CampaignReport, golden: GoldenStatus | undefined, sc
       content: htmlDocument({ title: report.name, css: pageCss(), body }),
     },
   ]);
-}
-
-/** Render into a detached node and read the markup back. Synchronous, so the markup is
- *  complete when it is read; unmounted at once, so nothing of it stays alive. */
-function renderOffscreen(element: ReactNode): string {
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  flushSync(() => root.render(element));
-  const html = container.innerHTML;
-  root.unmount();
-  return html;
-}
-
-/** Every rule the page is styled with. A sheet from another origin refuses to be read, and
- *  none of ours comes from one — skipping it is the honest fallback, not a silent loss. */
-function pageCss(): string {
-  return [...document.styleSheets]
-    .map((sheet) => {
-      try {
-        return [...sheet.cssRules].map((rule) => rule.cssText).join("\n");
-      } catch {
-        return "";
-      }
-    })
-    .join("\n");
 }
