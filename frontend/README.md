@@ -166,7 +166,8 @@ src/
                                    # campaign's, ADR-0060), each with its files for
                                    # readers outside the console (export.ts +
                                    # export-readme.ts; ADR-0073, ADR-0074) behind the
-                                   # one checkbox panel, file-export.tsx
+                                   # one checkbox panel, file-export.tsx, which also
+                                   # chooses CSV files or one workbook (ADR-0075)
   lib/
     auth/                          # identity seam: mode.ts + clerk.tsx / local.tsx
     api/                           # client.ts (fetch+headers), types.ts, hooks.ts (TanStack)
@@ -178,7 +179,10 @@ src/
     datasets.ts                    # set math over a dataset's version line (ADR-0058)
     csv.ts                         # files the reader saves: CSV quoting, BOM, filenames,
                                    # free text on one line, several downloads from one
-                                   # click
+                                   # click, and a report's tables packaged as CSVs or as
+                                   # one workbook (ADR-0075)
+    xlsx.ts                        # tables as one Excel workbook, written by hand: a
+                                   # stored zip of XML, text never a formula
     scale.ts                       # the words an expert answers with — shared by the form
                                    # and the campaign export, so they cannot drift
     versions.ts                    # courses grouped by the version that made them, and

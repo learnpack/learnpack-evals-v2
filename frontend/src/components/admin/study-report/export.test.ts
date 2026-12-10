@@ -16,6 +16,7 @@ import {
   type StudyExportPart,
 } from "@/components/admin/study-report/export";
 import { STUDY_EXPORT_README } from "@/components/admin/study-report/export-readme";
+import type { ExportFile } from "@/lib/csv";
 
 // Local ids — none of them may reach a file.
 const STUDY = "51111111-0000-0000-0000-000000000000";
@@ -239,16 +240,27 @@ const ALL: ReadonlySet<StudyExportPart> = new Set([
 ]);
 const TODAY = new Date("2026-12-10T12:00:00Z");
 
+/** A file's text: a CSV or README as written, a workbook's XML as stored — readable here
+ *  because the workbook's zip stores its parts uncompressed. */
+function text({ content }: ExportFile): string {
+  return typeof content === "string" ? content : new TextDecoder().decode(content);
+}
+
+/** The tabs of a workbook, in order. */
+function sheetNames(file: ExportFile): string[] {
+  return [...text(file).matchAll(/<sheet name="([^"]+)"/g)].map((match) => match[1]);
+}
+
 function file(part: string, input: StudyExportInput = INPUT) {
-  const found = studyExportFiles(input, ALL, TODAY).find((f) => f.filename.endsWith(`-${part}.csv`));
+  const found = studyExportFiles(input, ALL, { today: TODAY }).find((f) => f.filename.endsWith(`-${part}.csv`));
   if (!found) throw new Error(`no ${part} file`);
-  return found.content.split("\r\n");
+  return text(found).split("\r\n");
 }
 
 describe("a study's files, for somebody outside the console", () => {
   it("are refused unless the study is signed off and read through its frozen record", () => {
     const current = { ...INPUT, outcomes: { ...OUTCOMES, judgmentBasis: { basis: "current" as const, note: "" } } };
-    expect(() => studyExportFiles(current, ALL, TODAY)).toThrow(StudyNotExportable);
+    expect(() => studyExportFiles(current, ALL, { today: TODAY })).toThrow(StudyNotExportable);
 
     const rejudged = {
       ...INPUT,
@@ -259,15 +271,15 @@ describe("a study's files, for somebody outside the console", () => {
         ),
       },
     };
-    expect(() => studyExportFiles(rejudged, ALL, TODAY)).toThrow(/did not record/);
+    expect(() => studyExportFiles(rejudged, ALL, { today: TODAY })).toThrow(/did not record/);
 
     const otherInstrument = { ...INPUT, instrument: { ...INSTRUMENT, instrument_version_id: "course-drafts-qa-v9" } };
-    expect(() => studyExportFiles(otherInstrument, ALL, TODAY)).toThrow(StudyNotExportable);
+    expect(() => studyExportFiles(otherInstrument, ALL, { today: TODAY })).toThrow(StudyNotExportable);
   });
 
   it("carry no person and none of this database's ids", () => {
-    const everything = studyExportFiles(INPUT, ALL, TODAY)
-      .map((f) => f.content)
+    const everything = studyExportFiles(INPUT, ALL, { today: TODAY })
+      .map(text)
       .join("\n");
     for (const leak of LOCAL_IDS) expect(everything).not.toContain(leak);
   });
@@ -325,7 +337,7 @@ describe("a study's files, for somebody outside the console", () => {
   });
 
   it("are named after the study and the day, with the same README every time", () => {
-    const files = studyExportFiles(INPUT, ALL, TODAY);
+    const files = studyExportFiles(INPUT, ALL, { today: TODAY });
     expect(files.map((f) => f.filename)).toEqual([
       "sme-round-automated-2026-12-10-courses.csv",
       "sme-round-automated-2026-12-10-claims.csv",
@@ -335,8 +347,26 @@ describe("a study's files, for somebody outside the console", () => {
       "sme-round-automated-2026-12-10-README.md",
     ]);
     expect(files.at(-1)?.content).toBe(STUDY_EXPORT_README);
-    expect(studyExportFiles(INPUT, new Set(["claims"]), TODAY).map((f) => f.filename)).toEqual([
+    expect(studyExportFiles(INPUT, new Set(["claims"]), { today: TODAY }).map((f) => f.filename)).toEqual([
       "sme-round-automated-2026-12-10-claims.csv",
     ]);
+  });
+
+  it("can leave as one workbook, README first, under the same rules", () => {
+    const [workbook, ...rest] = studyExportFiles(INPUT, ALL, { format: "xlsx", today: TODAY });
+    expect(rest).toEqual([]);
+    expect(workbook.filename).toBe("sme-round-automated-2026-12-10-data.xlsx");
+    expect(sheetNames(workbook)).toEqual([
+      "README",
+      "courses",
+      "claims",
+      "criteria",
+      "claim-definitions",
+      "criterion-definitions",
+    ]);
+    for (const leak of LOCAL_IDS) expect(text(workbook)).not.toContain(leak);
+
+    const current = { ...INPUT, outcomes: { ...OUTCOMES, judgmentBasis: { basis: "current" as const, note: "" } } };
+    expect(() => studyExportFiles(current, ALL, { format: "xlsx" })).toThrow(StudyNotExportable);
   });
 });

@@ -6,7 +6,13 @@ import type {
   QualityReferenceResponse,
   StudyReport,
 } from "@/lib/api/types";
-import { exportFilename, oneLine, toCsv, type ExportFile } from "@/lib/csv";
+import {
+  oneLine,
+  packageTables,
+  type ExportFile,
+  type ExportOptions,
+  type ExportTable,
+} from "@/lib/csv";
 import { STUDY_EXPORT_README } from "@/components/admin/study-report/export-readme";
 
 /** A signed-off study's result, as files for somebody who will analyse it without this
@@ -290,32 +296,37 @@ export const STUDY_EXPORT_PARTS: {
   { part: "readme", label: "README", description: "what each file holds, for whoever receives them" },
 ];
 
-/** The chosen files, in the order above. Refuses a study that is not signed off — here,
- *  where they are built, so no caller can export a result that can still change. */
+/** The chosen files, in the order above and in the chosen format. Refuses a study that is
+ *  not signed off — here, where the rows are built, so no caller and no format can export a
+ *  result that can still change. */
 export function studyExportFiles(
   input: StudyExportInput,
   parts: ReadonlySet<StudyExportPart>,
-  today: Date = new Date(),
+  { format = "csv", today = new Date() }: ExportOptions = {},
 ): ExportFile[] {
   assertExportable(input);
-  const name = input.report.name;
-  const csv = (part: string, columns: readonly string[], rows: (string | number)[][]) => ({
-    filename: exportFilename(name, part, "csv", today),
-    content: toCsv(columns, rows),
-  });
-  const build: Record<StudyExportPart, () => ExportFile> = {
-    courses: () => csv("courses", COURSE_COLUMNS, courseRows(input)),
-    claims: () => csv("claims", CLAIM_COLUMNS, claimRows(input)),
-    criteria: () => csv("criteria", CRITERION_COLUMNS, criterionRows(input)),
-    "claim-definitions": () =>
-      csv("claim-definitions", CLAIM_DEFINITION_COLUMNS, claimDefinitionRows(input)),
-    "criterion-definitions": () =>
-      csv("criterion-definitions", CRITERION_DEFINITION_COLUMNS, criterionDefinitionRows(input)),
-    readme: () => ({
-      filename: exportFilename(name, "README", "md", today),
-      content: STUDY_EXPORT_README,
+  const table: Record<Exclude<StudyExportPart, "readme">, () => ExportTable> = {
+    courses: () => ({ part: "courses", columns: COURSE_COLUMNS, rows: courseRows(input) }),
+    claims: () => ({ part: "claims", columns: CLAIM_COLUMNS, rows: claimRows(input) }),
+    criteria: () => ({ part: "criteria", columns: CRITERION_COLUMNS, rows: criterionRows(input) }),
+    "claim-definitions": () => ({
+      part: "claim-definitions",
+      columns: CLAIM_DEFINITION_COLUMNS,
+      rows: claimDefinitionRows(input),
+    }),
+    "criterion-definitions": () => ({
+      part: "criterion-definitions",
+      columns: CRITERION_DEFINITION_COLUMNS,
+      rows: criterionDefinitionRows(input),
     }),
   };
-  return STUDY_EXPORT_PARTS.filter(({ part }) => parts.has(part)).map(({ part }) => build[part]());
+  return packageTables({
+    label: input.report.name,
+    tables: STUDY_EXPORT_PARTS.flatMap(({ part }) =>
+      part !== "readme" && parts.has(part) ? [table[part]()] : [],
+    ),
+    readme: parts.has("readme") ? STUDY_EXPORT_README : null,
+    format,
+    today,
+  });
 }
-
