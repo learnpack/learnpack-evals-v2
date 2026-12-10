@@ -12,8 +12,11 @@ import { DocumentBand } from "@/components/admin/study-report/document-band";
 import { WeakestClaims } from "@/components/admin/study-report/weakest-claims";
 import { ClaimsByDimension } from "@/components/admin/study-report/claims-by-dimension";
 import { ExplainButton } from "@/components/explain/explain-button";
+import { FileExport } from "@/components/admin/file-export";
+import { STUDY_EXPORT_PARTS, studyExportFiles } from "@/components/admin/study-report/export";
 import {
   useClaimValidity,
+  useContents,
   useInstruments,
   useQualityReference,
   useStudyCriterionOutcomes,
@@ -47,6 +50,8 @@ export function StudyReportSection({ study }: { study: StudyResponse }) {
   const outcomes = useStudyCriterionOutcomes(study.study_id);
   const instruments = useInstruments();
   const vocabulary = useQualityReference();
+  // Only the export reads it: the course titles no study read carries (ADR-0059, ADR-0074).
+  const contents = useContents();
   // Grouped by dimension by default, because that is how a reader thinks about a course;
   // worst-first is the other question, "what should be fixed first".
   const [order, setOrder] = useState<"dimension" | "weakest">("dimension");
@@ -148,6 +153,34 @@ export function StudyReportSection({ study }: { study: StudyResponse }) {
         pinned={Boolean(study.assessor_id && study.instrument_version_id)}
       />
       <CaveatsLine body={body} />
+      {/* Only the frozen record leaves (ADR-0074). `studyExportFiles` refuses anything else
+          on its own; hiding the panel until then saves the reader a button that cannot work. */}
+      {signedOff && frozen.data && outcomes.data && instrument && vocabulary.data && contents.data ? (
+        <FileExport
+          title="The study's results, as files"
+          note={
+            <>
+              For analyses outside this console. Courses are named by the id their package
+              declares, so these files join a campaign&apos;s export; the assessor appears as
+              name:version and no person appears at all. Your browser may ask once to allow
+              several downloads.
+            </>
+          }
+          parts={STUDY_EXPORT_PARTS}
+          build={(chosen) =>
+            studyExportFiles(
+              {
+                report: frozen.data.report,
+                outcomes: outcomes.data,
+                instrument,
+                qualities: vocabulary.data,
+                contents: contents.data,
+              },
+              chosen,
+            )
+          }
+        />
+      ) : null}
     </div>
   );
 }
