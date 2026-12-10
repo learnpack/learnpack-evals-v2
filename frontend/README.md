@@ -167,7 +167,11 @@ src/
                                    # readers outside the console (export.ts +
                                    # export-readme.ts; ADR-0073, ADR-0074) behind the
                                    # one checkbox panel, file-export.tsx, which also
-                                   # chooses CSV files or one workbook (ADR-0075)
+                                   # chooses CSV files or one workbook (ADR-0075). A
+                                   # signed-off study also leaves as two documents,
+                                   # study-report/reader/ (one for a researcher, one for
+                                   # the team; ADR-0076). Both reports save HTML through
+                                   # report-html.ts (pure) + render-offscreen.ts
   lib/
     auth/                          # identity seam: mode.ts + clerk.tsx / local.tsx
     api/                           # client.ts (fetch+headers), types.ts, hooks.ts (TanStack)

@@ -14,6 +14,7 @@ import { ClaimsByDimension } from "@/components/admin/study-report/claims-by-dim
 import { ExplainButton } from "@/components/explain/explain-button";
 import { FileExport } from "@/components/admin/file-export";
 import { STUDY_EXPORT_PARTS, studyExportFiles } from "@/components/admin/study-report/export";
+import { ReaderExport } from "@/components/admin/study-report/reader/reader-export";
 import {
   useClaimValidity,
   useContents,
@@ -153,35 +154,38 @@ export function StudyReportSection({ study }: { study: StudyResponse }) {
         pinned={Boolean(study.assessor_id && study.instrument_version_id)}
       />
       <CaveatsLine body={body} />
-      {/* Only the frozen record leaves (ADR-0074). `studyExportFiles` refuses anything else
-          on its own; hiding the panel until then saves the reader a button that cannot work. */}
-      {signedOff && frozen.data && outcomes.data && instrument && vocabulary.data && contents.data ? (
-        <FileExport
-          title="The study's results, as files"
-          note={
-            <>
-              For analyses outside this console. Courses are named by the id their package
-              declares, so these files join a campaign&apos;s export; the assessor appears as
-              name:version and no person appears at all. As CSV files, your browser may ask once
-              to allow several downloads.
-            </>
-          }
-          parts={STUDY_EXPORT_PARTS}
-          build={(chosen, format) =>
-            studyExportFiles(
-              {
-                report: frozen.data.report,
-                outcomes: outcomes.data,
-                instrument,
-                qualities: vocabulary.data,
-                contents: contents.data,
-              },
-              chosen,
-              { format },
-            )
-          }
-        />
-      ) : null}
+      {/* Only the frozen record leaves (ADR-0074, ADR-0076). `studyExportFiles` and each
+          document refuse anything else on their own; hiding them until then saves the reader
+          buttons that cannot work. */}
+      {signedOff && frozen.data && outcomes.data && instrument && vocabulary.data && contents.data
+        ? (() => {
+            const input = {
+              report: frozen.data.report,
+              outcomes: outcomes.data,
+              instrument,
+              qualities: vocabulary.data,
+              contents: contents.data,
+            };
+            return (
+              <>
+                <ReaderExport input={input} />
+                <FileExport
+                  title="The study's results, as files"
+                  note={
+                    <>
+                      For analyses outside this console. Courses are named by the id their
+                      package declares, so these files join a campaign&apos;s export; the
+                      assessor appears as name:version and no person appears at all. As CSV
+                      files, your browser may ask once to allow several downloads.
+                    </>
+                  }
+                  parts={STUDY_EXPORT_PARTS}
+                  build={(chosen, format) => studyExportFiles(input, chosen, { format })}
+                />
+              </>
+            );
+          })()
+        : null}
     </div>
   );
 }
