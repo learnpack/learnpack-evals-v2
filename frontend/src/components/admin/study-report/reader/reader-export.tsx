@@ -7,6 +7,7 @@ import { htmlDocument } from "@/components/admin/report-html";
 import { pageCss, renderOffscreen } from "@/components/admin/render-offscreen";
 import type { StudyExportInput } from "@/components/admin/study-report/export";
 import { ResearcherReport } from "@/components/admin/study-report/reader/researcher-report";
+import { TeamReport } from "@/components/admin/study-report/reader/team-report";
 import { downloadFiles, exportFilename } from "@/lib/csv";
 
 /** A signed-off study as documents to read, beside the files to analyse (ADR-0076).
@@ -23,6 +24,12 @@ export function ReaderExport({ input }: { input: StudyExportInput }) {
       title: "How this study measured the courses",
       render: () => <ResearcherReport input={input} />,
     },
+    {
+      part: "team-report",
+      label: "For the team",
+      title: "What this study found",
+      render: () => <TeamReport input={input} />,
+    },
   ];
   return (
     <section className="rounded-lg border bg-card px-4 py-3">
@@ -30,7 +37,7 @@ export function ReaderExport({ input }: { input: StudyExportInput }) {
       <p className="text-xs text-muted-foreground">
         For readers who have never seen this console, each in one HTML file that opens
         anywhere and prints. The researcher&apos;s explains the method and counts the results
-        without ranking them.
+        without ranking them; the team&apos;s starts with what failed most, with examples.
       </p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {documents.map(({ part, label, title, render }) => (

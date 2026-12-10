@@ -113,7 +113,12 @@ describe("what a study's documents count", () => {
         passCondition: "Every objective names\nan observable behaviour.",
         failed: 1,
         assessed: 2,
-        example: { course: "seo-basics-20260827183803", quote: null, failureMode: "missing" },
+        example: {
+          course: "seo-basics-20260827183803",
+          quote: null,
+          failureMode: "missing",
+          derived: true,
+        },
       },
     ]);
   });

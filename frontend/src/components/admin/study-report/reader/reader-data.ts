@@ -278,7 +278,13 @@ export interface CriterionFailure {
   failed: number;
   /** How many courses got any outcome for it — the denominator of `failed`. */
   assessed: number;
-  example: { course: string; quote: string | null; failureMode: string | null } | null;
+  example: {
+    course: string;
+    quote: string | null;
+    failureMode: string | null;
+    /** True when the failure followed from what the course lacks, so there is no passage. */
+    derived: boolean;
+  } | null;
 }
 
 /** The criteria that failed at least once, most failures first, each with one failing
@@ -299,7 +305,7 @@ export function criterionFailures(input: StudyExportInput): CriterionFailure[] {
         assessed: row.assessed,
         example:
           chosen && course
-            ? { course, quote: chosen.quote, failureMode: chosen.failureMode }
+            ? { course, quote: chosen.quote, failureMode: chosen.failureMode, derived: chosen.derived }
             : null,
       };
     });

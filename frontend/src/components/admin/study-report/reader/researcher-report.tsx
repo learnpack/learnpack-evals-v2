@@ -291,8 +291,9 @@ function Unmeasured({ input, tallies }: { input: StudyExportInput; tallies: Clai
           <div key={format}>
             <p>
               In <Code>{format}</Code> courses, {claims.length}{" "}
-              {claims.length === 1 ? "claim is" : "claims are"} not applicable: what their
-              criteria read is something this format does not declare.
+              {claims.length === 1
+                ? "claim is not applicable: what its criteria read is something this format does not declare."
+                : "claims are not applicable: what their criteria read is something this format does not declare."}
             </p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {claims.map((claim) => (
