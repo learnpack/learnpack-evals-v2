@@ -1,14 +1,15 @@
-/** The README that travels with a signed-off study's files (ADR-0074).
+/** The README that travels with a signed-off study's tables (ADR-0074): a file beside the
+ *  CSVs, or the first sheet of the workbook (ADR-0075) — one text, worded for both.
  *
  *  Written for somebody who has never seen this console and who will most likely read these
  *  files beside a campaign's: no ids of ours, nothing to look up. It is the same text
  *  whichever files are downloaded and whichever study they come from — what varies with the
- *  study (its instrument version, when it was signed off) is a column of `courses.csv`.
+ *  study (its instrument version, when it was signed off) is a column of `courses`.
  */
 export const STUDY_EXPORT_README = `# Automated evaluation: data files
 
 An automated assessor read every course in a study and checked it against a
-fixed instrument. These files hold what it concluded. The study was signed
+fixed instrument. These tables hold what it concluded. The study was signed
 off before these files were made, so downloading them again gives the same
 files.
 
@@ -17,26 +18,30 @@ objectives a learner can observe", for example). Each claim rests on one or
 more **criteria**: concrete checks with a pass condition, which the assessor
 applies to the course and backs with a quoted passage.
 
-| File name ends in | One row per | Use it for |
-|---|---|---|
-| \`-courses.csv\` | course in the study, judged or not | which courses were judged, and with what |
-| \`-claims.csv\` | course × claim | the verdict on each claim |
-| \`-criteria.csv\` | course × criterion | each check, with the passage it rests on |
-| \`-claim-definitions.csv\` | claim | what each claim asserts, and about which quality |
-| \`-criterion-definitions.csv\` | criterion | what each check looks for and when it passes |
+Each table comes either as a CSV file whose name ends in the table's name
+(\`-claims.csv\`, and so on), or as a sheet of one Excel workbook whose
+first sheet is this text.
 
-\`claims.csv\` and \`criteria.csv\` link to \`courses.csv\` by
-\`course_external_id\`, to \`claim-definitions.csv\` by \`claim\`, and to
-\`criterion-definitions.csv\` by \`criterion\`.
+| Table | One row per | Use it for |
+|---|---|---|
+| \`courses\` | course in the study, judged or not | which courses were judged, and with what |
+| \`claims\` | course × claim | the verdict on each claim |
+| \`criteria\` | course × criterion | each check, with the passage it rests on |
+| \`claim-definitions\` | claim | what each claim asserts, and about which quality |
+| \`criterion-definitions\` | criterion | what each check looks for and when it passes |
+
+\`claims\` and \`criteria\` link to \`courses\` by \`course_external_id\`,
+to \`claim-definitions\` by \`claim\`, and to \`criterion-definitions\` by
+\`criterion\`.
 
 ## Reading these files beside an expert campaign
 
-A campaign's files name courses by the same \`course_external_id\`, so the two
+A campaign's tables name courses by the same \`course_external_id\`, so the two
 sets join on it. The course title is in both.
 
 Each claim asserts about one **quality** of a course, and a campaign's
-\`item\` is that same quality: \`claims.csv\` → \`quality\` joins a campaign's
-\`items.csv\` → \`item\`. Three things follow:
+\`item\` is that same quality: \`claims\` → \`quality\` joins a campaign's
+\`items\` → \`item\`. Three things follow:
 
 - Several claims can share one quality. Each is a separate verdict.
 - Some claims are about a quality the experts were not asked about.
@@ -46,7 +51,7 @@ Each claim asserts about one **quality** of a course, and a campaign's
 The experts answered on a scale; the assessor's verdict on a claim is not a
 scale. Any cut that turns one into the other is the analyst's decision.
 
-## courses.csv
+## courses
 
 - \`generator\`, \`generator_version\`: what produced the course.
 - \`instrument_version\`: the instrument every verdict was reached with.
@@ -54,11 +59,11 @@ scale. Any cut that turns one into the other is the analyst's decision.
   the models it calls, its prompts and its settings: two results with the
   same \`assessor\` were produced the same way.
 - \`judged\`: \`no\` means the course has no verdicts. Its claims appear in
-  \`claims.csv\` as \`not_evaluated\` and it has no rows in \`criteria.csv\`.
+  \`claims\` as \`not_evaluated\` and it has no rows in \`criteria\`.
 - \`derived_at\`: when the verdicts were reached (ISO 8601).
 - \`signed_off_at\`: when the study was closed.
 
-## claims.csv
+## claims
 
 - \`status\`:
   - \`supported\`: every criterion of the claim passed.
@@ -78,7 +83,7 @@ scale. Any cut that turns one into the other is the analyst's decision.
 - \`criteria_*\`: how many of the claim's criteria ended in each outcome. They
   are empty when the claim was not reached.
 
-## criteria.csv
+## criteria
 
 - \`outcome\`: \`pass\`, \`fail\`, \`no_evidence\`, \`not_applicable\`,
   \`not_assessed\` or \`execution_error\` (the meanings above).
@@ -89,18 +94,18 @@ scale. Any cut that turns one into the other is the analyst's decision.
 - \`quote\`: the passage of the course the outcome rests on.
 - \`locator\`: where in the course that passage is, as JSON.
 - \`failure_mode\`: on a \`fail\`, which of the criterion's ways of failing
-  it was. \`criterion-definitions.csv\` lists them.
+  it was. \`criterion-definitions\` lists them.
 - \`comment\`: the assessor's note, when it left one.
 - \`execution_error_kind\`: on an \`execution_error\`, what went wrong. It is a
   fact about the run, not about the course.
 
-## claim-definitions.csv
+## claim-definitions
 
 - \`statement\`: what the claim asserts.
 - \`quality\`, \`quality_name\`: the quality it is about.
 - \`dimension\`: the group of qualities it belongs to.
 
-## criterion-definitions.csv
+## criterion-definitions
 
 - \`statement\`, \`pass_condition\`: what is checked and what counts as a pass.
 - \`failure_modes\`: the named ways it can fail.
@@ -112,6 +117,8 @@ scale. Any cut that turns one into the other is the analyst's decision.
 
 ## Opening the files
 
-UTF-8, comma-separated. In Excel, open them with Data › From Text/CSV:
-a double-click may put each row in a single column.
+- CSV files: UTF-8, comma-separated. In Excel, open them with
+  Data › From Text/CSV: a double-click may put each row in a single column.
+- The workbook: one sheet per table, named like the table. Every value is
+  stored as text or as a number, never as a formula.
 `;

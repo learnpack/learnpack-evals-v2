@@ -14,11 +14,11 @@ export function DataExport({ report }: { report: CampaignReport }) {
         <>
           For the analyses this screen does not anticipate. Experts appear as codes (A01,
           A02…), never by name or email — but comments are their own words: read them before
-          the files leave. Your browser may ask once to allow several downloads.
+          the files leave. As CSV files, your browser may ask once to allow several downloads.
         </>
       }
       parts={EXPORT_PARTS}
-      build={(chosen) => exportFiles(report, chosen)}
+      build={(chosen, format) => exportFiles(report, chosen, { format })}
     />
   );
 }

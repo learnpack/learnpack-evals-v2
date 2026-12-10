@@ -1,5 +1,11 @@
 import type { CampaignReport } from "@/lib/api/types";
-import { exportFilename, oneLine, toCsv, type ExportFile } from "@/lib/csv";
+import {
+  oneLine,
+  packageTables,
+  type ExportFile,
+  type ExportOptions,
+  type ExportTable,
+} from "@/lib/csv";
 import { ABSTAIN_LABEL, AGREEMENT_LABELS } from "@/lib/scale";
 import { EXPORT_README } from "@/components/admin/campaign-report/export-readme";
 
@@ -196,27 +202,28 @@ export const EXPORT_PARTS: { part: ExportPart; label: string; description: strin
   { part: "readme", label: "README", description: "what each file holds, for whoever receives them" },
 ];
 
-/** The chosen files, in the order above — pseudonymized here, where they are built, so no
- *  caller can hand a file the report as it was fetched. */
+/** The chosen files, in the order above and in the chosen format — pseudonymized here,
+ *  where the rows are built, so no caller and no format can hand over the report as it was
+ *  fetched. */
 export function exportFiles(
   report: CampaignReport,
   parts: ReadonlySet<ExportPart>,
-  today: Date = new Date(),
+  { format = "csv", today = new Date() }: ExportOptions = {},
 ): ExportFile[] {
   const safe = pseudonymize(report);
-  const csv = (part: string, columns: readonly string[], rows: (string | number)[][]) => ({
-    filename: exportFilename(report.name, part, "csv", today),
-    content: toCsv(columns, rows),
-  });
-  const build: Record<ExportPart, () => ExportFile> = {
-    answers: () => csv("answers", ANSWER_COLUMNS, answerRows(safe)),
-    courses: () => csv("courses", COURSE_COLUMNS, courseRows(safe)),
-    items: () => csv("items", ITEM_COLUMNS, itemRows(safe)),
-    scale: () => csv("scale", SCALE_COLUMNS, scaleRows(safe)),
-    readme: () => ({
-      filename: exportFilename(report.name, "README", "md", today),
-      content: EXPORT_README,
-    }),
+  const table: Record<Exclude<ExportPart, "readme">, () => ExportTable> = {
+    answers: () => ({ part: "answers", columns: ANSWER_COLUMNS, rows: answerRows(safe) }),
+    courses: () => ({ part: "courses", columns: COURSE_COLUMNS, rows: courseRows(safe) }),
+    items: () => ({ part: "items", columns: ITEM_COLUMNS, rows: itemRows(safe) }),
+    scale: () => ({ part: "scale", columns: SCALE_COLUMNS, rows: scaleRows(safe) }),
   };
-  return EXPORT_PARTS.filter(({ part }) => parts.has(part)).map(({ part }) => build[part]());
+  return packageTables({
+    label: report.name,
+    tables: EXPORT_PARTS.flatMap(({ part }) =>
+      part !== "readme" && parts.has(part) ? [table[part]()] : [],
+    ),
+    readme: parts.has("readme") ? EXPORT_README : null,
+    format,
+    today,
+  });
 }

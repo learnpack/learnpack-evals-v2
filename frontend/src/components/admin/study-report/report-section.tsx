@@ -162,12 +162,12 @@ export function StudyReportSection({ study }: { study: StudyResponse }) {
             <>
               For analyses outside this console. Courses are named by the id their package
               declares, so these files join a campaign&apos;s export; the assessor appears as
-              name:version and no person appears at all. Your browser may ask once to allow
-              several downloads.
+              name:version and no person appears at all. As CSV files, your browser may ask once
+              to allow several downloads.
             </>
           }
           parts={STUDY_EXPORT_PARTS}
-          build={(chosen) =>
+          build={(chosen, format) =>
             studyExportFiles(
               {
                 report: frozen.data.report,
@@ -177,6 +177,7 @@ export function StudyReportSection({ study }: { study: StudyResponse }) {
                 contents: contents.data,
               },
               chosen,
+              { format },
             )
           }
         />

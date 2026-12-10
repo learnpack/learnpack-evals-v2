@@ -12,6 +12,7 @@ import {
   scaleRows,
   type ExportPart,
 } from "@/components/admin/campaign-report/export";
+import type { ExportFile } from "@/lib/csv";
 
 const ALICE = "bbbbbbbb-0000-0000-0000-000000000000";
 const BRUNO = "aaaaaaaa-0000-0000-0000-000000000000";
@@ -87,16 +88,27 @@ const REPORT: CampaignReport = {
 const ALL: ReadonlySet<ExportPart> = new Set(["answers", "courses", "items", "scale", "readme"]);
 const TODAY = new Date("2026-12-05T12:00:00Z");
 
+/** A file's text: a CSV or README as written, a workbook's XML as stored — readable here
+ *  because the workbook's zip stores its parts uncompressed. */
+function text({ content }: ExportFile): string {
+  return typeof content === "string" ? content : new TextDecoder().decode(content);
+}
+
+/** The tabs of a workbook, in order. */
+function sheetNames(file: ExportFile): string[] {
+  return [...text(file).matchAll(/<sheet name="([^"]+)"/g)].map((match) => match[1]);
+}
+
 function file(part: string) {
-  const found = exportFiles(REPORT, ALL, TODAY).find((f) => f.filename.includes(`-${part}.`));
+  const found = exportFiles(REPORT, ALL, { today: TODAY }).find((f) => f.filename.includes(`-${part}.`));
   if (!found) throw new Error(`no ${part} file`);
-  return found.content.split("\r\n");
+  return text(found).split("\r\n");
 }
 
 describe("the campaign's files, for somebody outside the console", () => {
   it("carry no name, email or account id of an expert", () => {
-    const everything = exportFiles(REPORT, ALL, TODAY)
-      .map((f) => f.content)
+    const everything = exportFiles(REPORT, ALL, { today: TODAY })
+      .map(text)
       .join("\n");
     // Comments are the experts' own words and travel as written — the screen says so.
     const withoutComments = everything.replaceAll(/Signed, [^"]+/g, "");
@@ -179,12 +191,29 @@ describe("the campaign's files, for somebody outside the console", () => {
   });
 
   it("are the files chosen, named to sort together, the README always the same", () => {
-    const chosen = exportFiles(REPORT, new Set<ExportPart>(["readme", "courses"]), TODAY);
+    const chosen = exportFiles(REPORT, new Set<ExportPart>(["readme", "courses"]), { today: TODAY });
     expect(chosen.map((f) => f.filename)).toEqual([
       "first-sme-round-2026-12-05-courses.csv",
       "first-sme-round-2026-12-05-README.md",
     ]);
-    const all = exportFiles(REPORT, ALL, TODAY);
+    const all = exportFiles(REPORT, ALL, { today: TODAY });
     expect(all.at(-1)?.content).toBe(chosen.at(-1)?.content);
+  });
+
+  it("can leave as one workbook, README first, pseudonymized like the files", () => {
+    const [workbook, ...rest] = exportFiles(REPORT, ALL, { format: "xlsx", today: TODAY });
+    expect(rest).toEqual([]);
+    expect(workbook.filename).toBe("first-sme-round-2026-12-05-data.xlsx");
+    expect(sheetNames(workbook)).toEqual(["README", "answers", "courses", "items", "scale"]);
+    const withoutComments = text(workbook).replaceAll(/Signed, [^<]+/g, "");
+    for (const leak of ["alice@example.org", "Bruno Díaz", ALICE, BRUNO]) {
+      expect(withoutComments).not.toContain(leak);
+    }
+    expect(text(workbook)).toContain(">A01<");
+  });
+
+  it("leaves the README out of the workbook when it is not chosen", () => {
+    const [workbook] = exportFiles(REPORT, new Set<ExportPart>(["items"]), { format: "xlsx" });
+    expect(sheetNames(workbook)).toEqual(["items"]);
   });
 });

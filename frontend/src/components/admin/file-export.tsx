@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { downloadFiles, type ExportFile } from "@/lib/csv";
+import { downloadFiles, type ExportFile, type ExportFormat } from "@/lib/csv";
+
+const FORMATS: { format: ExportFormat; label: string }[] = [
+  { format: "csv", label: "CSV files + README" },
+  { format: "xlsx", label: "One Excel workbook (README as its first sheet)" },
+];
 
 export interface FileExportPart<Part extends string> {
   part: Part;
@@ -20,6 +25,9 @@ export interface FileExportPart<Part extends string> {
  *  The panel knows nothing about what it exports: `build` is the only way to a file, so the
  *  rules a report's files obey (ADR-0073, ADR-0074) live where the files are built and a
  *  second report cannot skip them by mounting this.
+ *
+ *  The format is the reader's other choice (ADR-0075): one file per table, which is what R
+ *  or pandas wants, or one workbook, which is what Excel wants. Same tables either way.
  */
 export function FileExport<Part extends string>({
   title,
@@ -30,9 +38,11 @@ export function FileExport<Part extends string>({
   title: string;
   note: ReactNode;
   parts: readonly FileExportPart<Part>[];
-  build: (chosen: ReadonlySet<Part>) => ExportFile[];
+  build: (chosen: ReadonlySet<Part>, format: ExportFormat) => ExportFile[];
 }) {
   const [chosen, setChosen] = useState<Set<Part>>(() => new Set(parts.map(({ part }) => part)));
+  const [format, setFormat] = useState<ExportFormat>("csv");
+  const formatGroup = useId();
 
   const toggle = (part: Part, on: boolean) =>
     setChosen((current) => {
@@ -63,14 +73,29 @@ export function FileExport<Part extends string>({
           </label>
         ))}
       </fieldset>
+      <fieldset className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+        <legend className="mb-1.5 text-xs text-muted-foreground">Format</legend>
+        {FORMATS.map(({ format: value, label }) => (
+          <label key={value} className="flex items-center gap-2">
+            <input
+              type="radio"
+              name={formatGroup}
+              className="h-4 w-4 shrink-0"
+              checked={format === value}
+              onChange={() => setFormat(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       <div className="mt-3 flex justify-end">
         <Button
           variant="outline"
           disabled={chosen.size === 0}
-          onClick={() => void downloadFiles(build(chosen))}
+          onClick={() => void downloadFiles(build(chosen, format))}
         >
           <Download className="h-4 w-4" /> Download
-          {chosen.size > 1 ? ` ${chosen.size} files` : ""}
+          {format === "xlsx" ? " workbook" : chosen.size > 1 ? ` ${chosen.size} files` : ""}
         </Button>
       </div>
     </section>
