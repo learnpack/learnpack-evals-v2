@@ -44,6 +44,9 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
   const criteriaOf = (claimId: string) =>
     instrument.criteria.filter((criterion) => criterion.claim_ids.includes(claimId));
   const example = instrument.claims[0]?.statement;
+  const singleCriterion = instrument.claims.filter(
+    (claim) => criteriaOf(claim.claim_id).length === 1,
+  ).length;
 
   return (
     <article className="mx-auto max-w-4xl text-sm leading-relaxed">
@@ -101,6 +104,36 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
             inFiles: status,
           }))}
         />
+
+        <h3 className="pt-4 font-medium">3. Why a verdict is all or nothing</h3>
+        <p>
+          A claim is refuted whether one of its criteria failed or all of them did. This is
+          deliberate:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Each criterion is a necessary condition of its claim.</strong> If one does not
+            hold, the claim is false, however many others hold.
+          </li>
+          <li>
+            <strong>A wrong &ldquo;refuted&rdquo; costs less than a wrong &ldquo;supported&rdquo;.</strong>{" "}
+            The first is dismissed by reading the quoted passage; the second hides a defect.
+          </li>
+          <li>
+            <strong>Grading would mean weighting.</strong> Saying that passing 5 criteria of 6 is
+            better than passing 1 of 6 assumes every criterion weighs the same, and nobody chose
+            that.
+          </li>
+        </ul>
+        <p>
+          The nuance lives in the criteria. A criterion&apos;s pass condition can itself be graded
+          (&ldquo;at least 2 of 3 objectives…&rdquo;). In the data files,{" "}
+          <Code>claims</Code> counts each claim&apos;s criteria by outcome (<Code>criteria_pass</Code>,{" "}
+          <Code>criteria_fail</Code>…), and <Code>criteria</Code> holds every outcome with its
+          passage. A graded reading, such as an expert&apos;s scale, can therefore also be compared
+          criterion by criterion. In this instrument, {singleCriterion} of{" "}
+          {instrument.claims.length} claims rest on a single criterion.
+        </p>
 
         <div className="mt-6 rounded-md border bg-muted/40 px-4 py-3">
           <p>

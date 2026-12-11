@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { StudyNotExportable, type StudyExportInput } from "@/components/admin/study-report/export";
 import {
   INPUT,
+  INSTRUMENT,
   LOCAL_IDS,
   OUTCOMES,
   REPORT,
@@ -38,6 +39,14 @@ describe("the researcher's document of a study", () => {
     expect(clarity).toBeGreaterThan(objectives);
     // The one quoted passage in the fixture: a document that ranks nothing chooses no example.
     expect(html).not.toContain("First we see");
+  });
+
+  it("says why a claim's verdict is all or nothing, counting this instrument's claims", () => {
+    const single = INSTRUMENT.claims.filter(
+      (claim) => INSTRUMENT.criteria.filter((c) => c.claim_ids.includes(claim.claim_id)).length === 1,
+    ).length;
+    expect(html).toContain("Why a verdict is all or nothing");
+    expect(html).toContain(`${single} of ${INSTRUMENT.claims.length} claims rest on a single criterion`);
   });
 
   it("says what a format could not answer, and which courses have no verdicts", () => {
