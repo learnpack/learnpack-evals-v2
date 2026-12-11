@@ -39,8 +39,11 @@ to \`claim-definitions\` by \`claim\`, and to \`criterion-definitions\` by
 A campaign's tables name courses by the same \`course_external_id\`, so the two
 sets join on it. The course title is in both.
 
-Each claim asserts about one **quality** of a course, and a campaign's
-\`item\` is that same quality: \`claims\` → \`quality\` joins a campaign's
+In a campaign, each expert answered a form of statements about the course.
+Each statement is one row of the campaign's \`items\` table, and it is about one
+**quality** of the course, named in its \`item\` column. Each claim here is
+about one quality too, named in its \`quality\` column. A claim and a statement
+about the same quality share that value, so \`claims\` → \`quality\` joins
 \`items\` → \`item\`. Three things follow:
 
 - Several claims can share one quality. Each is a separate verdict.

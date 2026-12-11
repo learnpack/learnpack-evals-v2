@@ -23,6 +23,7 @@ import {
   StatusLabel,
   STATUS_LABEL,
 } from "@/components/admin/study-report/reader/reader-parts";
+import type { ReactNode } from "react";
 import type { CriterionOutcomeState } from "@/lib/api/types";
 
 /** How a signed-off study measured its courses, for a researcher who will compare it with
@@ -77,46 +78,38 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
       </Section>
 
       <Section title="From a criterion to a claim's verdict">
-        <p>Each criterion, on each course, ends in one of six outcomes:</p>
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b text-xs text-muted-foreground">
-              <th className="py-1 pr-3 font-medium">Outcome</th>
-              <th className="py-1 pr-3 font-medium">What it means</th>
-              <th className="py-1 font-medium">In the files</th>
-            </tr>
-          </thead>
-          <tbody>
-            {OUTCOMES.map(([outcome, meaning]) => (
-              <tr key={outcome} className="border-b align-top">
-                <td className="py-1.5 pr-3">
-                  <OutcomeBadge outcome={outcome} />
-                </td>
-                <td className="py-1.5 pr-3">{meaning}</td>
-                <td className="py-1.5">
-                  <Code>{outcome}</Code>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p>A claim&apos;s verdict on a course follows from its criteria:</p>
-        <ul className="space-y-1.5">
-          {STATUS_ORDER.map((status) => (
-            <li key={status} className="flex items-start gap-2">
-              <StatusLabel status={status} />
-              <span>
-                {CLAIM_RULE[status]} <Code>{status}</Code>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p>
-          <strong>There is no overall score.</strong> Claims are not added up, per course or
-          per quality. Each one is a separate measurement with its own count of courses: a
-          total would hide which claims hold and which do not, and would depend on weights
-          nobody chose.
-        </p>
+        <h3 className="pt-2 font-medium">1. Each criterion ends in one outcome</h3>
+        <p>On each course, every criterion ends in one of six outcomes:</p>
+        <MeaningTable
+          head="Outcome"
+          rows={OUTCOMES.map(([outcome, meaning]) => ({
+            key: outcome,
+            label: <OutcomeBadge outcome={outcome} />,
+            meaning,
+            inFiles: outcome,
+          }))}
+        />
+
+        <h3 className="pt-4 font-medium">2. A claim&apos;s verdict follows from its criteria</h3>
+        <p>On each course, every claim gets one verdict, decided by the outcomes of its criteria:</p>
+        <MeaningTable
+          head="Verdict"
+          rows={STATUS_ORDER.map((status) => ({
+            key: status,
+            label: <StatusLabel status={status} />,
+            meaning: CLAIM_RULE[status],
+            inFiles: status,
+          }))}
+        />
+
+        <div className="mt-6 rounded-md border bg-muted/40 px-4 py-3">
+          <p>
+            <strong>There is no overall score.</strong> Claims are not added up, per course or
+            per quality. Each one is a separate measurement with its own count of courses: a
+            total would hide which claims hold and which do not, and would depend on weights
+            nobody chose.
+          </p>
+        </div>
       </Section>
 
       <Section title="The courses">
@@ -205,9 +198,12 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
             use too. The course title is in both.
           </li>
           <li>
-            Each claim is about one quality of a course, and a campaign&apos;s{" "}
-            <Code>item</Code> is a quality: <Code>claims</Code> → <Code>quality</Code> joins a
-            campaign&apos;s <Code>items</Code> → <Code>item</Code>.
+            In a campaign, each expert answered a form of statements about the course. Each
+            statement is one row of the campaign&apos;s <Code>items</Code> table, and it is about
+            one quality of the course, named in its <Code>item</Code> column. Each claim here is
+            about one quality too, named in its <Code>quality</Code> column. A claim and a
+            statement about the same quality share that value, so <Code>claims</Code> →{" "}
+            <Code>quality</Code> joins <Code>items</Code> → <Code>item</Code>.
           </li>
           <li>
             Several claims can be about one quality; each is a separate verdict. Some claims
@@ -412,18 +408,54 @@ function ResultsTable({ input, tallies }: { input: StudyExportInput; tallies: Cl
   );
 }
 
+/** A small legend: a label, what it means, and how the files spell it — in three columns so
+ *  the file's spelling never runs into the sentence. */
+function MeaningTable({
+  head,
+  rows,
+}: {
+  head: string;
+  rows: { key: string; label: ReactNode; meaning: string; inFiles: string }[];
+}) {
+  return (
+    <table className="w-full border-collapse text-left">
+      <thead>
+        <tr className="border-b text-xs text-muted-foreground">
+          <th className="w-36 py-2 pr-4 font-medium">{head}</th>
+          <th className="py-2 pr-4 font-medium">What it means</th>
+          <th className="w-36 py-2 font-medium">In the files</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className="border-b align-top">
+            <td className="py-2.5 pr-4">{row.label}</td>
+            <td className="py-2.5 pr-4">{row.meaning}</td>
+            <td className="py-2.5">
+              <Code>{row.inFiles}</Code>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function sum(rows: readonly { courses: number }[]): number {
   return rows.reduce((total, row) => total + row.courses, 0);
 }
 
 const OUTCOMES: [CriterionOutcomeState, string][] = [
   ["pass", "The course shows what the criterion asks for."],
-  ["fail", "It does not, or it lacks something the criterion requires."],
+  ["fail", "The course does not do what the criterion asks, or lacks something it requires."],
   [
     "no_evidence",
-    "The course could contain what the criterion reads, this one does not, and the criterion gives no verdict in that case.",
+    "The course lacks what the criterion reads. For this criterion, a missing piece gives no verdict instead of a fail.",
   ],
-  ["not_applicable", "The course's package format cannot express what the criterion reads."],
+  [
+    "not_applicable",
+    "The course's package format has no place for what the criterion reads, so the criterion is not asked.",
+  ],
   ["not_assessed", "This assessor has no way to check this criterion."],
   ["execution_error", "The check failed to run. This says nothing about the course."],
 ];
@@ -454,7 +486,10 @@ const GLOSSARY: [string, string][] = [
   ["Instrument", "the fixed list of claims and criteria every course is checked against."],
   ["Claim", "a statement about what a good course does. It gets one verdict per course."],
   ["Criterion", "a concrete check with a condition for passing. A claim rests on one or more."],
-  ["Quality", "an aspect of a course a claim is about. A campaign's items are qualities too."],
+  [
+    "Quality",
+    "an aspect of a course a claim is about. In an expert campaign, each statement of the experts' form (an item) is about one quality too.",
+  ],
   ["Dimension", "a group of related qualities."],
   [
     "Assessor",

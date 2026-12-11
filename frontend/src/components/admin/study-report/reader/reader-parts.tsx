@@ -68,8 +68,8 @@ export function Counts({ counts, of }: { counts: StatusCounts; of: number }) {
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-8 space-y-3">
-      <h2 className="border-b pb-1 text-lg font-semibold tracking-tight">{title}</h2>
+    <section className="mt-12 space-y-4">
+      <h2 className="mb-2 border-b pb-2 text-lg font-semibold tracking-tight">{title}</h2>
       {children}
     </section>
   );
