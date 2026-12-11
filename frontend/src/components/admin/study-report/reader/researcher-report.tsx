@@ -23,6 +23,7 @@ import {
   StatusLabel,
   STATUS_LABEL,
 } from "@/components/admin/study-report/reader/reader-parts";
+import type { ReactNode } from "react";
 import type { CriterionOutcomeState } from "@/lib/api/types";
 
 /** How a signed-off study measured its courses, for a researcher who will compare it with
@@ -43,6 +44,14 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
   const criteriaOf = (claimId: string) =>
     instrument.criteria.filter((criterion) => criterion.claim_ids.includes(claimId));
   const example = instrument.claims[0]?.statement;
+  // The guide's examples are the instrument's own first path, so they stay true when it changes.
+  const firstDimension = groups[0]?.dimensionId ?? null;
+  const firstQuality = groups[0]?.qualities[0]?.qualityId ?? null;
+  const firstClaim = groups[0]?.qualities[0]?.rows[0];
+  const firstCriterion = firstClaim ? criteriaOf(firstClaim.claim_id)[0] : undefined;
+  const singleCriterion = instrument.claims.filter(
+    (claim) => criteriaOf(claim.claim_id).length === 1,
+  ).length;
 
   return (
     <article className="mx-auto max-w-4xl text-sm leading-relaxed">
@@ -77,46 +86,68 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
       </Section>
 
       <Section title="From a criterion to a claim's verdict">
-        <p>Each criterion, on each course, ends in one of six outcomes:</p>
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b text-xs text-muted-foreground">
-              <th className="py-1 pr-3 font-medium">Outcome</th>
-              <th className="py-1 pr-3 font-medium">What it means</th>
-              <th className="py-1 font-medium">In the files</th>
-            </tr>
-          </thead>
-          <tbody>
-            {OUTCOMES.map(([outcome, meaning]) => (
-              <tr key={outcome} className="border-b align-top">
-                <td className="py-1.5 pr-3">
-                  <OutcomeBadge outcome={outcome} />
-                </td>
-                <td className="py-1.5 pr-3">{meaning}</td>
-                <td className="py-1.5">
-                  <Code>{outcome}</Code>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p>A claim&apos;s verdict on a course follows from its criteria:</p>
-        <ul className="space-y-1.5">
-          {STATUS_ORDER.map((status) => (
-            <li key={status} className="flex items-start gap-2">
-              <StatusLabel status={status} />
-              <span>
-                {CLAIM_RULE[status]} <Code>{status}</Code>
-              </span>
-            </li>
-          ))}
+        <h3 className="pt-2 font-medium">1. Each criterion ends in one outcome</h3>
+        <p>On each course, every criterion ends in one of six outcomes:</p>
+        <MeaningTable
+          head="Outcome"
+          rows={OUTCOMES.map(([outcome, meaning]) => ({
+            key: outcome,
+            label: <OutcomeBadge outcome={outcome} />,
+            meaning,
+            inFiles: outcome,
+          }))}
+        />
+
+        <h3 className="pt-4 font-medium">2. A claim&apos;s verdict follows from its criteria</h3>
+        <p>On each course, every claim gets one verdict, decided by the outcomes of its criteria:</p>
+        <MeaningTable
+          head="Verdict"
+          rows={STATUS_ORDER.map((status) => ({
+            key: status,
+            label: <StatusLabel status={status} />,
+            meaning: CLAIM_RULE[status],
+            inFiles: status,
+          }))}
+        />
+
+        <h3 className="pt-4 font-medium">3. Why a verdict is all or nothing</h3>
+        <p>
+          A claim is refuted whether one of its criteria failed or all of them did. This is
+          deliberate:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Each criterion is a necessary condition of its claim.</strong> If one does not
+            hold, the claim is false, however many others hold.
+          </li>
+          <li>
+            <strong>A wrong &ldquo;refuted&rdquo; costs less than a wrong &ldquo;supported&rdquo;.</strong>{" "}
+            The first is dismissed by reading the quoted passage; the second hides a defect.
+          </li>
+          <li>
+            <strong>Grading would mean weighting.</strong> Saying that passing 5 criteria of 6 is
+            better than passing 1 of 6 assumes every criterion weighs the same, and nobody chose
+            that.
+          </li>
         </ul>
         <p>
-          <strong>There is no overall score.</strong> Claims are not added up, per course or
-          per quality. Each one is a separate measurement with its own count of courses: a
-          total would hide which claims hold and which do not, and would depend on weights
-          nobody chose.
+          The nuance lives in the criteria. A criterion&apos;s pass condition can itself be graded
+          (&ldquo;at least 2 of 3 objectives…&rdquo;). In the data files,{" "}
+          <Code>claims</Code> counts each claim&apos;s criteria by outcome (<Code>criteria_pass</Code>,{" "}
+          <Code>criteria_fail</Code>…), and <Code>criteria</Code> holds every outcome with its
+          passage. A graded reading, such as an expert&apos;s scale, can therefore also be compared
+          criterion by criterion. In this instrument, {singleCriterion} of{" "}
+          {instrument.claims.length} claims rest on a single criterion.
         </p>
+
+        <div className="mt-6 rounded-md border bg-muted/40 px-4 py-3">
+          <p>
+            <strong>There is no overall score.</strong> Claims are not added up, per course or
+            per quality. Each one is a separate measurement with its own count of courses: a
+            total would hide which claims hold and which do not, and would depend on weights
+            nobody chose.
+          </p>
+        </div>
       </Section>
 
       <Section title="The courses">
@@ -124,23 +155,51 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
       </Section>
 
       <Section title="What was checked">
-        <p>
-          The claims, grouped by <strong>dimension</strong> and by the <strong>quality</strong>{" "}
-          of a course each one is about. Open a claim to see its criteria.
-        </p>
+        <p>The instrument has four levels, from the broadest to the most concrete:</p>
+        <LevelGuide
+          levels={[
+            {
+              level: "Dimension",
+              meaning: "a group of related qualities",
+              example: firstDimension ? (names.dimension.get(firstDimension) ?? firstDimension) : null,
+            },
+            {
+              level: "Quality",
+              meaning: "one aspect of a course",
+              example: firstQuality ? (names.quality.get(firstQuality) ?? firstQuality) : null,
+            },
+            {
+              level: "Claim",
+              meaning: "a statement about that quality; it gets one verdict per course",
+              example: firstClaim ? `“${firstClaim.statement}”` : null,
+            },
+            {
+              level: "Criterion",
+              meaning: "a concrete check, with a condition for passing",
+              example: firstCriterion?.statement ? `“${firstCriterion.statement}”` : null,
+            },
+          ]}
+        />
+        <p>Below, every claim of the instrument, in that order. Open a claim to see its criteria.</p>
         {groups.map((group) => (
-          <div key={group.dimensionId ?? "none"} className="space-y-2">
-            <h3 className="mt-4 font-medium">
-              {group.dimensionId
-                ? (names.dimension.get(group.dimensionId) ?? group.dimensionId)
-                : "Not grouped under a dimension"}
-            </h3>
+          <div key={group.dimensionId ?? "none"} className="space-y-3 pt-4">
+            <div>
+              <LevelTag>Dimension</LevelTag>
+              <h3 className="text-base font-semibold">
+                {group.dimensionId
+                  ? (names.dimension.get(group.dimensionId) ?? group.dimensionId)
+                  : "Not grouped under a dimension"}
+              </h3>
+            </div>
             {group.qualities.map((quality) => (
-              <div key={quality.qualityId ?? "none"}>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                  {quality.qualityId
-                    ? (names.quality.get(quality.qualityId) ?? quality.qualityId)
-                    : "No quality"}{" "}
+              <div key={quality.qualityId ?? "none"} className="space-y-2 border-l-2 pl-4">
+                <p>
+                  <LevelTag>Quality</LevelTag>{" "}
+                  <span className="font-medium">
+                    {quality.qualityId
+                      ? (names.quality.get(quality.qualityId) ?? quality.qualityId)
+                      : "No quality"}
+                  </span>{" "}
                   {quality.qualityId ? <Code>{quality.qualityId}</Code> : null}
                 </p>
                 <ul className="divide-y rounded-md border">
@@ -152,18 +211,24 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
                         expanded={false}
                         summary={
                           <span className="min-w-0 flex-1">
-                            {claim.statement}{" "}
-                            <span className="text-xs text-muted-foreground">
+                            <LevelTag>Claim</LevelTag> {claim.statement}
+                            <span className="block text-xs text-muted-foreground">
                               <Code>{claim.claim_id}</Code> · {criteria.length}{" "}
-                              {criteria.length === 1 ? "criterion" : "criteria"}
+                              {criteria.length === 1 ? "criterion" : "criteria"} — open to see{" "}
+                              {criteria.length === 1 ? "it" : "them"}
                             </span>
                           </span>
                         }
                       >
-                        <ul className="space-y-2 px-10 pb-3">
-                          {criteria.map((criterion) => (
-                            <li key={criterion.criterion_id}>
-                              {criterion.statement ? <p>{criterion.statement}</p> : null}
+                        <ol className="space-y-3 px-10 pb-4">
+                          {criteria.map((criterion, index) => (
+                            <li key={criterion.criterion_id} className="space-y-0.5">
+                              <p>
+                                <LevelTag>
+                                  Criterion {index + 1} of {criteria.length}
+                                </LevelTag>{" "}
+                                {criterion.statement}
+                              </p>
                               <p className="text-muted-foreground">
                                 Passes when: {criterion.pass_condition}
                               </p>
@@ -175,7 +240,7 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
                               </p>
                             </li>
                           ))}
-                        </ul>
+                        </ol>
                       </Fold>
                     );
                   })}
@@ -191,6 +256,17 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
       </Section>
 
       <Section title="Results, claim by claim">
+        <div className="rounded-md border bg-muted/40 px-4 py-3">
+          <p className="font-medium">Why the results are counted per claim, not per course</p>
+          <p>
+            This system was built to judge the <em>generators</em> that write courses, so it reads
+            each claim across many courses: a pattern such as &ldquo;this claim fails in most
+            courses&rdquo; tells a generator&apos;s authors what to change, while one course is a
+            single observation from an automated assessor. Nothing per course is lost: the data
+            files hold every course&apos;s verdicts, one row per course and claim, and a comparison
+            with experts is made course by course, on <Code>course_external_id</Code>.
+          </p>
+        </div>
         <p>
           How many courses landed in each status, for every claim and every package format,
           in the instrument&apos;s order. Each row adds up to its number of courses.
@@ -205,9 +281,12 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
             use too. The course title is in both.
           </li>
           <li>
-            Each claim is about one quality of a course, and a campaign&apos;s{" "}
-            <Code>item</Code> is a quality: <Code>claims</Code> → <Code>quality</Code> joins a
-            campaign&apos;s <Code>items</Code> → <Code>item</Code>.
+            In a campaign, each expert answered a form of statements about the course. Each
+            statement is one row of the campaign&apos;s <Code>items</Code> table, and it is about
+            one quality of the course, named in its <Code>item</Code> column. Each claim here is
+            about one quality too, named in its <Code>quality</Code> column. A claim and a
+            statement about the same quality share that value, so <Code>claims</Code> →{" "}
+            <Code>quality</Code> joins <Code>items</Code> → <Code>item</Code>.
           </li>
           <li>
             Several claims can be about one quality; each is a separate verdict. Some claims
@@ -412,18 +491,83 @@ function ResultsTable({ input, tallies }: { input: StudyExportInput; tallies: Cl
   );
 }
 
+/** The level a line of "What was checked" belongs to, written out so nobody has to infer it
+ *  from the type size. */
+function LevelTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="mr-1 inline-block rounded border px-1.5 py-px align-[1px] text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/** The instrument's four levels, each indented under the one above, with a real example. */
+function LevelGuide({
+  levels,
+}: {
+  levels: { level: string; meaning: string; example: string | null }[];
+}) {
+  return (
+    <ol className="space-y-2 rounded-md border bg-muted/40 px-4 py-3">
+      {levels.map(({ level, meaning, example }, depth) => (
+        <li key={level} style={{ paddingLeft: `${depth * 1.25}rem` }}>
+          {depth ? <span className="text-muted-foreground">└ </span> : null}
+          <strong>{level}</strong>: {meaning}.
+          {example ? <span className="block text-muted-foreground">e.g. {example}</span> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A small legend: a label, what it means, and how the files spell it — in three columns so
+ *  the file's spelling never runs into the sentence. */
+function MeaningTable({
+  head,
+  rows,
+}: {
+  head: string;
+  rows: { key: string; label: ReactNode; meaning: string; inFiles: string }[];
+}) {
+  return (
+    <table className="w-full border-collapse text-left">
+      <thead>
+        <tr className="border-b text-xs text-muted-foreground">
+          <th className="w-36 py-2 pr-4 font-medium">{head}</th>
+          <th className="py-2 pr-4 font-medium">What it means</th>
+          <th className="w-36 py-2 font-medium">In the files</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className="border-b align-top">
+            <td className="py-2.5 pr-4">{row.label}</td>
+            <td className="py-2.5 pr-4">{row.meaning}</td>
+            <td className="py-2.5">
+              <Code>{row.inFiles}</Code>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function sum(rows: readonly { courses: number }[]): number {
   return rows.reduce((total, row) => total + row.courses, 0);
 }
 
 const OUTCOMES: [CriterionOutcomeState, string][] = [
   ["pass", "The course shows what the criterion asks for."],
-  ["fail", "It does not, or it lacks something the criterion requires."],
+  ["fail", "The course does not do what the criterion asks, or lacks something it requires."],
   [
     "no_evidence",
-    "The course could contain what the criterion reads, this one does not, and the criterion gives no verdict in that case.",
+    "The course lacks what the criterion reads. For this criterion, a missing piece gives no verdict instead of a fail.",
   ],
-  ["not_applicable", "The course's package format cannot express what the criterion reads."],
+  [
+    "not_applicable",
+    "The course's package format has no place for what the criterion reads, so the criterion is not asked.",
+  ],
   ["not_assessed", "This assessor has no way to check this criterion."],
   ["execution_error", "The check failed to run. This says nothing about the course."],
 ];
@@ -454,7 +598,10 @@ const GLOSSARY: [string, string][] = [
   ["Instrument", "the fixed list of claims and criteria every course is checked against."],
   ["Claim", "a statement about what a good course does. It gets one verdict per course."],
   ["Criterion", "a concrete check with a condition for passing. A claim rests on one or more."],
-  ["Quality", "an aspect of a course a claim is about. A campaign's items are qualities too."],
+  [
+    "Quality",
+    "an aspect of a course a claim is about. In an expert campaign, each statement of the experts' form (an item) is about one quality too.",
+  ],
   ["Dimension", "a group of related qualities."],
   [
     "Assessor",
