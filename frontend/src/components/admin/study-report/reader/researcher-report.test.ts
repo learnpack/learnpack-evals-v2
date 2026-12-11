@@ -49,6 +49,19 @@ describe("the researcher's document of a study", () => {
     expect(html).toContain(`${single} of ${INSTRUMENT.claims.length} claims rest on a single criterion`);
   });
 
+  it("names the level of every line of what was checked, with the instrument's own example", () => {
+    for (const level of ["Dimension", "Quality", "Claim", "Criterion 1 of"]) {
+      expect(html).toContain(level);
+    }
+    // The guide's claim example is the instrument's first claim.
+    expect(html).toContain(`e.g. “${INSTRUMENT.claims[0].statement}”`);
+  });
+
+  it("says why its results are counted per claim and where each course's verdicts are", () => {
+    expect(html).toContain("Why the results are counted per claim, not per course");
+    expect(html).toContain("one row per course and claim");
+  });
+
   it("says what a format could not answer, and which courses have no verdicts", () => {
     expect(html).toContain("learning_objectives");
     expect(html).toContain("git-for-developers-20260827184744");

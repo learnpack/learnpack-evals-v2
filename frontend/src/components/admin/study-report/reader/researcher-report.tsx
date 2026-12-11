@@ -44,6 +44,11 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
   const criteriaOf = (claimId: string) =>
     instrument.criteria.filter((criterion) => criterion.claim_ids.includes(claimId));
   const example = instrument.claims[0]?.statement;
+  // The guide's examples are the instrument's own first path, so they stay true when it changes.
+  const firstDimension = groups[0]?.dimensionId ?? null;
+  const firstQuality = groups[0]?.qualities[0]?.qualityId ?? null;
+  const firstClaim = groups[0]?.qualities[0]?.rows[0];
+  const firstCriterion = firstClaim ? criteriaOf(firstClaim.claim_id)[0] : undefined;
   const singleCriterion = instrument.claims.filter(
     (claim) => criteriaOf(claim.claim_id).length === 1,
   ).length;
@@ -150,23 +155,51 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
       </Section>
 
       <Section title="What was checked">
-        <p>
-          The claims, grouped by <strong>dimension</strong> and by the <strong>quality</strong>{" "}
-          of a course each one is about. Open a claim to see its criteria.
-        </p>
+        <p>The instrument has four levels, from the broadest to the most concrete:</p>
+        <LevelGuide
+          levels={[
+            {
+              level: "Dimension",
+              meaning: "a group of related qualities",
+              example: firstDimension ? (names.dimension.get(firstDimension) ?? firstDimension) : null,
+            },
+            {
+              level: "Quality",
+              meaning: "one aspect of a course",
+              example: firstQuality ? (names.quality.get(firstQuality) ?? firstQuality) : null,
+            },
+            {
+              level: "Claim",
+              meaning: "a statement about that quality; it gets one verdict per course",
+              example: firstClaim ? `“${firstClaim.statement}”` : null,
+            },
+            {
+              level: "Criterion",
+              meaning: "a concrete check, with a condition for passing",
+              example: firstCriterion?.statement ? `“${firstCriterion.statement}”` : null,
+            },
+          ]}
+        />
+        <p>Below, every claim of the instrument, in that order. Open a claim to see its criteria.</p>
         {groups.map((group) => (
-          <div key={group.dimensionId ?? "none"} className="space-y-2">
-            <h3 className="mt-4 font-medium">
-              {group.dimensionId
-                ? (names.dimension.get(group.dimensionId) ?? group.dimensionId)
-                : "Not grouped under a dimension"}
-            </h3>
+          <div key={group.dimensionId ?? "none"} className="space-y-3 pt-4">
+            <div>
+              <LevelTag>Dimension</LevelTag>
+              <h3 className="text-base font-semibold">
+                {group.dimensionId
+                  ? (names.dimension.get(group.dimensionId) ?? group.dimensionId)
+                  : "Not grouped under a dimension"}
+              </h3>
+            </div>
             {group.qualities.map((quality) => (
-              <div key={quality.qualityId ?? "none"}>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                  {quality.qualityId
-                    ? (names.quality.get(quality.qualityId) ?? quality.qualityId)
-                    : "No quality"}{" "}
+              <div key={quality.qualityId ?? "none"} className="space-y-2 border-l-2 pl-4">
+                <p>
+                  <LevelTag>Quality</LevelTag>{" "}
+                  <span className="font-medium">
+                    {quality.qualityId
+                      ? (names.quality.get(quality.qualityId) ?? quality.qualityId)
+                      : "No quality"}
+                  </span>{" "}
                   {quality.qualityId ? <Code>{quality.qualityId}</Code> : null}
                 </p>
                 <ul className="divide-y rounded-md border">
@@ -178,18 +211,24 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
                         expanded={false}
                         summary={
                           <span className="min-w-0 flex-1">
-                            {claim.statement}{" "}
-                            <span className="text-xs text-muted-foreground">
+                            <LevelTag>Claim</LevelTag> {claim.statement}
+                            <span className="block text-xs text-muted-foreground">
                               <Code>{claim.claim_id}</Code> · {criteria.length}{" "}
-                              {criteria.length === 1 ? "criterion" : "criteria"}
+                              {criteria.length === 1 ? "criterion" : "criteria"} — open to see{" "}
+                              {criteria.length === 1 ? "it" : "them"}
                             </span>
                           </span>
                         }
                       >
-                        <ul className="space-y-2 px-10 pb-3">
-                          {criteria.map((criterion) => (
-                            <li key={criterion.criterion_id}>
-                              {criterion.statement ? <p>{criterion.statement}</p> : null}
+                        <ol className="space-y-3 px-10 pb-4">
+                          {criteria.map((criterion, index) => (
+                            <li key={criterion.criterion_id} className="space-y-0.5">
+                              <p>
+                                <LevelTag>
+                                  Criterion {index + 1} of {criteria.length}
+                                </LevelTag>{" "}
+                                {criterion.statement}
+                              </p>
                               <p className="text-muted-foreground">
                                 Passes when: {criterion.pass_condition}
                               </p>
@@ -201,7 +240,7 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
                               </p>
                             </li>
                           ))}
-                        </ul>
+                        </ol>
                       </Fold>
                     );
                   })}
@@ -217,6 +256,17 @@ export function ResearcherReport({ input }: { input: StudyExportInput }) {
       </Section>
 
       <Section title="Results, claim by claim">
+        <div className="rounded-md border bg-muted/40 px-4 py-3">
+          <p className="font-medium">Why the results are counted per claim, not per course</p>
+          <p>
+            This system was built to judge the <em>generators</em> that write courses, so it reads
+            each claim across many courses: a pattern such as &ldquo;this claim fails in most
+            courses&rdquo; tells a generator&apos;s authors what to change, while one course is a
+            single observation from an automated assessor. Nothing per course is lost: the data
+            files hold every course&apos;s verdicts, one row per course and claim, and a comparison
+            with experts is made course by course, on <Code>course_external_id</Code>.
+          </p>
+        </div>
         <p>
           How many courses landed in each status, for every claim and every package format,
           in the instrument&apos;s order. Each row adds up to its number of courses.
@@ -438,6 +488,35 @@ function ResultsTable({ input, tallies }: { input: StudyExportInput; tallies: Cl
         })}
       </tbody>
     </table>
+  );
+}
+
+/** The level a line of "What was checked" belongs to, written out so nobody has to infer it
+ *  from the type size. */
+function LevelTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="mr-1 inline-block rounded border px-1.5 py-px align-[1px] text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/** The instrument's four levels, each indented under the one above, with a real example. */
+function LevelGuide({
+  levels,
+}: {
+  levels: { level: string; meaning: string; example: string | null }[];
+}) {
+  return (
+    <ol className="space-y-2 rounded-md border bg-muted/40 px-4 py-3">
+      {levels.map(({ level, meaning, example }, depth) => (
+        <li key={level} style={{ paddingLeft: `${depth * 1.25}rem` }}>
+          {depth ? <span className="text-muted-foreground">└ </span> : null}
+          <strong>{level}</strong>: {meaning}.
+          {example ? <span className="block text-muted-foreground">e.g. {example}</span> : null}
+        </li>
+      ))}
+    </ol>
   );
 }
 
